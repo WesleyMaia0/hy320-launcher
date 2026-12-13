@@ -2,6 +2,7 @@ package com.hy320.launcher
 
 import android.app.Activity
 import android.app.ActivityOptions
+import android.app.SearchManager
 import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
 import android.content.ComponentName
@@ -12,14 +13,20 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.provider.Settings
+import android.text.Editable
+import android.text.TextWatcher
 import android.view.View
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
 import android.view.animation.DecelerateInterpolator
+import android.widget.EditText
 import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import java.net.URLEncoder
+import java.text.Normalizer
 import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
@@ -40,6 +47,13 @@ class MainActivity : Activity() {
     private lateinit var featured: List<Featured>
     private lateinit var makeDefaultButton: View
     private var askedThisSession = false
+    private lateinit var search: EditText
+    private lateinit var gridTitle: TextView
+    private lateinit var grid: RecyclerView
+    private lateinit var searchActions: View
+    private var gridApps: List<AppEntry> = emptyList()
+    private var results: List<AppEntry> = emptyList()
+    private var query = ""
 
     private var apps: List<AppEntry> = emptyList()
     private val io = Executors.newSingleThreadExecutor()
@@ -93,9 +107,14 @@ class MainActivity : Activity() {
         super.onDestroy()
     }
 
-    /** A tela inicial não fecha com o botão Voltar. */
+    /** A tela inicial não fecha com o Voltar; se houver pesquisa, ele limpa a pesquisa. */
     @Deprecated("Tela inicial ignora o Voltar")
-    override fun onBackPressed() = Unit
+    override fun onBackPressed() {
+        if (query.isNotEmpty()) {
+            search.setText("")
+            hdmiCard.requestFocus()
+        }
+    }
 
     // ---------- Montagem da tela ----------
 
@@ -132,7 +151,8 @@ class MainActivity : Activity() {
     }
 
     private fun setupGrid() {
-        val grid = findViewById<RecyclerView>(R.id.appsGrid)
+        grid = findViewById(R.id.appsGrid)
+        gridTitle = findViewById(R.id.gridTitle)
         adapter = AppsAdapter { app, view -> launch(app, view) }
         grid.layoutManager = GridLayoutManager(this, GRID_COLUMNS)
         grid.adapter = adapter
@@ -142,13 +162,124 @@ class MainActivity : Activity() {
     private fun setupTopBar() {
         val update = findViewById<View>(R.id.btnUpdate)
         val settings = findViewById<View>(R.id.btnSettings)
+        val optimize = findViewById<View>(R.id.btnOptimize)
         makeDefaultButton = findViewById(R.id.btnMakeDefault)
         update.setOnClickListener { updater.check(manual = true) }
-        settings.setOnClickListener { openSettings() }
+        settings.setOnClickListener { SystemScreens.openTvSettings(this) }
+        optimize.setOnClickListener { startActivity(Intent(this, OptimizeActivity::class.java)) }
         makeDefaultButton.setOnClickListener { askToBeDefault() }
         FocusAnim.attach(update, 1.15f)
         FocusAnim.attach(settings, 1.15f)
+        FocusAnim.attach(optimize, 1.15f)
         FocusAnim.attach(makeDefaultButton, 1.1f)
+        setupSearch()
+    }
+
+    // ---------- Pesquisa ----------
+
+    private fun setupSearch() {
+        search = findViewById(R.id.search)
+        searchActions = findViewById(R.id.searchActions)
+        search.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+            override fun afterTextChanged(s: Editable?) {
+                query = s?.toString()?.trim().orEmpty()
+                applyFilter()
+            }
+        })
+        search.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId != EditorInfo.IME_ACTION_SEARCH && actionId != EditorInfo.IME_ACTION_DONE) {
+                return@setOnEditorActionListener false
+            }
+            hideKeyboard()
+            when {
+                query.isEmpty() -> Unit
+                results.size == 1 -> launch(results[0], search)
+                results.isNotEmpty() -> grid.post { grid.getChildAt(0)?.requestFocus() }
+                else -> findViewById<View>(R.id.searchYoutube).requestFocus()
+            }
+            true
+        }
+
+        val youtube = findViewById<TextView>(R.id.searchYoutube)
+        val web = findViewById<TextView>(R.id.searchWeb)
+        val store = findViewById<TextView>(R.id.searchStore)
+        youtube.setOnClickListener { searchYoutube(query) }
+        web.setOnClickListener { searchWeb(query) }
+        store.setOnClickListener { searchStore(query) }
+        listOf(youtube, web, store).forEach { FocusAnim.attach(it, 1.08f) }
+    }
+
+    private fun normalize(text: String): String =
+        Normalizer.normalize(text, Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "").lowercase()
+
+    private fun applyFilter() {
+        if (query.isEmpty()) {
+            results = emptyList()
+            gridTitle.text = getString(R.string.meus_apps)
+            searchActions.visibility = View.GONE
+            adapter.submit(gridApps)
+            return
+        }
+        val q = normalize(query)
+        results = apps.filter { normalize(it.label).contains(q) || it.packageName.contains(q) }
+        gridTitle.text = if (results.isEmpty()) {
+            "Nenhum app com “$query”: pesquise fora dos apps"
+        } else {
+            "Apps encontrados: ${results.size}"
+        }
+        findViewById<TextView>(R.id.searchYoutube).text = "YouTube: “$query”"
+        findViewById<TextView>(R.id.searchWeb).text = "Web: “$query”"
+        findViewById<TextView>(R.id.searchStore).text = "Loja: “$query”"
+        searchActions.visibility = View.VISIBLE
+        adapter.submit(results)
+    }
+
+    private fun hideKeyboard() {
+        getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(search.windowToken, 0)
+    }
+
+    private fun encoded(text: String) = URLEncoder.encode(text, "UTF-8")
+
+    private fun searchYoutube(text: String) {
+        val pkg = featured[0].app?.packageName
+        val attempts = buildList {
+            if (pkg != null) {
+                add(Intent(Intent.ACTION_SEARCH).setPackage(pkg).putExtra(SearchManager.QUERY, text))
+                add(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/results?search_query=${encoded(text)}")).setPackage(pkg))
+            }
+            add(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/results?search_query=${encoded(text)}")))
+        }
+        if (!startFirst(attempts)) toast("Instale o YouTube para pesquisar vídeos")
+    }
+
+    private fun searchWeb(text: String) {
+        val attempts = listOf(
+            Intent(Intent.ACTION_WEB_SEARCH).putExtra(SearchManager.QUERY, text),
+            Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=${encoded(text)}")),
+        )
+        if (!startFirst(attempts)) toast("Instale um navegador para pesquisar na web")
+    }
+
+    private fun searchStore(text: String) {
+        val attempts = listOf(Intent(Intent.ACTION_VIEW, Uri.parse("market://search?q=${encoded(text)}")))
+        if (!startFirst(attempts)) toast("Instale uma loja (Aurora Store) para buscar apps")
+    }
+
+    /** Tenta abrir cada intent na ordem; para no primeiro que funcionar. */
+    private fun startFirst(intents: List<Intent>): Boolean {
+        for (intent in intents) {
+            try {
+                startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                return true
+            } catch (e: ActivityNotFoundException) {
+                continue
+            } catch (e: SecurityException) {
+                continue
+            }
+        }
+        return false
     }
 
     // ---------- Tela inicial padrão ----------
@@ -220,7 +351,8 @@ class MainActivity : Activity() {
                     }
                 }
                 hdmiCard.findViewById<TextView>(R.id.featSub).text = HdmiLauncher.describe(this, list)
-                adapter.submit(list.filterNot { it.packageName in featuredPackages })
+                gridApps = list.filterNot { it.packageName in featuredPackages }
+                applyFilter()
             }
         }
     }
@@ -252,22 +384,6 @@ class MainActivity : Activity() {
             startActivity(intent)
         } catch (e: ActivityNotFoundException) {
             toast("Instale uma loja (Aurora Store) para baixar o $title")
-        }
-    }
-
-    /** Abre o menu Android completo (escondido pelo fabricante). */
-    private fun openSettings() {
-        val tvSettings = Intent().setComponent(
-            ComponentName("com.android.tv.settings", "com.android.tv.settings.MainSettings")
-        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        try {
-            startActivity(tvSettings)
-        } catch (e: Exception) {
-            try {
-                startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            } catch (e2: Exception) {
-                toast("Configurações indisponíveis")
-            }
         }
     }
 

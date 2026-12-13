@@ -45,10 +45,27 @@
                 android:textSize="16sp" />
         </LinearLayout>
 
-        <View
+        <!-- Barra de pesquisa: apps, YouTube, web e loja -->
+        <EditText
+            android:id="@+id/search"
             android:layout_width="0dp"
-            android:layout_height="1dp"
-            android:layout_weight="1" />
+            android:layout_height="52dp"
+            android:layout_marginStart="40dp"
+            android:layout_marginEnd="24dp"
+            android:layout_weight="1"
+            android:background="@drawable/search_bg"
+            android:drawableStart="@drawable/ic_search"
+            android:drawablePadding="12dp"
+            android:hint="@string/pesquisar"
+            android:imeOptions="actionSearch|flagNoExtractUi"
+            android:importantForAutofill="no"
+            android:inputType="text"
+            android:maxLines="1"
+            android:paddingStart="20dp"
+            android:paddingEnd="20dp"
+            android:textColor="@color/branco"
+            android:textColorHint="@color/branco_70"
+            android:textSize="16sp" />
 
         <TextView
             android:id="@+id/status"
@@ -74,6 +91,13 @@
             android:textSize="15sp"
             android:textStyle="bold"
             android:visibility="gone" />
+
+        <ImageButton
+            android:id="@+id/btnOptimize"
+            style="@style/TopButton"
+            android:layout_marginEnd="14dp"
+            android:contentDescription="@string/otimizar"
+            android:src="@drawable/ic_speed" />
 
         <ImageButton
             android:id="@+id/btnUpdate"
@@ -131,6 +155,29 @@
         android:textColor="@color/branco"
         android:textSize="18sp"
         android:textStyle="bold" />
+
+    <!-- Aparece durante a pesquisa: buscar o termo fora dos apps -->
+    <LinearLayout
+        android:id="@+id/searchActions"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:clipChildren="false"
+        android:orientation="horizontal"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/searchYoutube"
+            style="@style/SearchAction" />
+
+        <TextView
+            android:id="@+id/searchWeb"
+            style="@style/SearchAction" />
+
+        <TextView
+            android:id="@+id/searchStore"
+            style="@style/SearchAction" />
+    </LinearLayout>
 
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/appsGrid"

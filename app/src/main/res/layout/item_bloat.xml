@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/OptRow">
+
+    <ImageView
+        android:id="@+id/bloatIcon"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:layout_marginEnd="18dp"
+        android:importantForAccessibility="no"
+        android:scaleType="fitCenter" />
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/bloatTitle"
+            style="@style/OptTitle" />
+
+        <TextView
+            android:id="@+id/bloatSub"
+            style="@style/OptSub" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/bloatButton"
+        style="@style/PillButton" />
+</LinearLayout>

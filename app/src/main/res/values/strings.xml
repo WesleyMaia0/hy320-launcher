@@ -8,4 +8,6 @@
     <string name="configuracoes">Configurações</string>
     <string name="atualizar">Verificar atualizações</string>
     <string name="tornar_padrao">Tornar tela inicial</string>
+    <string name="pesquisar">Pesquisar apps, YouTube, web…</string>
+    <string name="otimizar">Otimizar</string>
 </resources>

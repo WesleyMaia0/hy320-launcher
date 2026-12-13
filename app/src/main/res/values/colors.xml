@@ -1,14 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Paleta oficial: azul, roxo, preto e branco -->
-    <color name="azul">#2F6BFF</color>
-    <color name="azul_escuro">#0A1838</color>
-    <color name="roxo">#8B3DFF</color>
-    <color name="roxo_escuro">#160A30</color>
-    <color name="preto">#07070C</color>
+    <!-- Paleta oficial: roxo em destaque, com azul, preto e branco -->
+    <color name="azul">#3D6BFF</color>
+    <color name="azul_escuro">#0E1640</color>
+    <color name="roxo">#9B4DFF</color>
+    <color name="roxo_vivo">#B26BFF</color>
+    <color name="roxo_medio">#3A1478</color>
+    <color name="roxo_escuro">#1C0842</color>
+    <color name="preto">#0A0414</color>
     <color name="branco">#FFFFFF</color>
     <color name="branco_70">#B3FFFFFF</color>
     <color name="branco_20">#33FFFFFF</color>
-    <color name="card">#14142A</color>
-    <color name="card_2">#1B1236</color>
+    <color name="card">#221047</color>
+    <color name="card_2">#2E1463</color>
 </resources>

@@ -1,0 +1,141 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:clipChildren="false"
+    android:clipToPadding="false"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        android:orientation="vertical"
+        android:paddingStart="64dp"
+        android:paddingTop="32dp"
+        android:paddingEnd="64dp"
+        android:paddingBottom="40dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/otimizar"
+            android:textColor="@color/branco"
+            android:textSize="34sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="Deixe o projetor mais leve e rápido"
+            android:textColor="@color/branco_70"
+            android:textSize="15sp" />
+
+        <!-- Memória -->
+        <TextView
+            style="@style/OptSection"
+            android:text="Memória" />
+
+        <LinearLayout
+            style="@style/OptRow">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/memText"
+                    style="@style/OptTitle" />
+
+                <ProgressBar
+                    android:id="@+id/memBar"
+                    style="@android:style/Widget.ProgressBar.Horizontal"
+                    android:layout_width="match_parent"
+                    android:layout_height="10dp"
+                    android:layout_marginTop="10dp"
+                    android:layout_marginEnd="24dp"
+                    android:max="100"
+                    android:progressDrawable="@drawable/mem_bar" />
+
+                <TextView
+                    android:id="@+id/memSub"
+                    style="@style/OptSub"
+                    android:text="Fecha apps que ficaram abertos em segundo plano" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/btnCleanMemory"
+                style="@style/PillButton"
+                android:text="Liberar memória" />
+        </LinearLayout>
+
+        <!-- Apps desnecessários -->
+        <TextView
+            style="@style/OptSection"
+            android:text="Apps desnecessários do fabricante" />
+
+        <LinearLayout
+            android:id="@+id/bloatList"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:clipChildren="false"
+            android:orientation="vertical" />
+
+        <!-- Ajustes -->
+        <TextView
+            style="@style/OptSection"
+            android:text="Ajustes do sistema (Opções do desenvolvedor)" />
+
+        <LinearLayout
+            style="@style/OptRow">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/animTitle"
+                    style="@style/OptTitle" />
+
+                <TextView
+                    style="@style/OptSub"
+                    android:text="Mude as 3 opções &quot;Escala de animação&quot; para 0,5x: tudo abre mais rápido e continua suave." />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/btnAnimations"
+                style="@style/PillButton"
+                android:text="Abrir" />
+        </LinearLayout>
+
+        <LinearLayout
+            style="@style/OptRow">
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    style="@style/OptTitle"
+                    android:text="Processos em segundo plano" />
+
+                <TextView
+                    style="@style/OptSub"
+                    android:text="Mude &quot;Limite do processamento em 2º plano&quot; para &quot;Limite padrão&quot;. O modo &quot;Sem processos&quot; fecha apps sozinho e pode derrubar o HDMI." />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/btnBackground"
+                style="@style/PillButton"
+                android:text="Abrir" />
+        </LinearLayout>
+    </LinearLayout>
+</ScrollView>
