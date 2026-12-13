@@ -170,8 +170,24 @@ class SettingsActivity : Activity() {
             Actions.toast(this, "O guardião já está ativo")
             return
         }
-        Actions.toast(this, "Em Acessibilidade, abra \"HY320 Home: guardião da tela inicial\" e ative")
-        SystemScreens.openAccessibility(this)
+        Actions.toast(this, "Procurando a tela de Acessibilidade…")
+        Thread {
+            val screens = SystemScreens.findAccessibilityScreens(this)
+            runOnUiThread {
+                if (isFinishing) return@runOnUiThread
+                if (screens.isEmpty()) {
+                    Actions.toast(this, "Este projetor não tem a tela de Acessibilidade")
+                    return@runOnUiThread
+                }
+                val options = screens.mapIndexed { i, screen ->
+                    AppMenu.Option("${i + 1}. ${screen.label}") {
+                        Actions.toast(this, "Procure \"HY320 Home: guardião da tela inicial\" e ative")
+                        SystemScreens.openScreen(this, screen)
+                    }
+                }
+                AppMenu.show(this, "Ativar o guardião: teste cada opção", getDrawable(R.drawable.ic_shield), options)
+            }
+        }.start()
     }
 
     private fun openOverlaySetup() {

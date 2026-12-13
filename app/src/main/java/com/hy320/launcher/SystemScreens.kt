@@ -59,12 +59,67 @@ object SystemScreens {
     fun openAccessibility(context: Context) {
         open(
             context,
+            Intent("android.settings.ACCESSIBILITY_DETAILS_SETTINGS").setPackage(TV_SETTINGS)
+                .putExtra(Intent.EXTRA_COMPONENT_NAME, ComponentName(context, HomeGuardService::class.java).flattenToString()),
             Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).setPackage(TV_SETTINGS),
             Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS),
             Intent().setClassName(TV_SETTINGS, "$TV_SETTINGS.accessibility.AccessibilityActivity"),
             Intent().setComponent(tvSettings),
         )
     }
+
+    class Screen(val label: String, val intent: Intent)
+
+    /**
+     * Procura em todo o sistema telas de Acessibilidade que o fabricante tirou do menu
+     * mas deixou instaladas. A primeira tenta abrir direto o guardião da HY320 Home.
+     */
+    fun findAccessibilityScreens(context: Context): List<Screen> {
+        val pm = context.packageManager
+        val found = LinkedHashMap<String, Screen>()
+        fun add(label: String, intent: Intent) {
+            val resolved = pm.resolveActivity(intent, 0)?.activityInfo ?: return
+            val key = resolved.packageName + "/" + resolved.name
+            if (key in found) return
+            if (intent.component == null) intent.setClassName(resolved.packageName, resolved.name)
+            found[key] = Screen(label, intent)
+        }
+        val guard = ComponentName(context, HomeGuardService::class.java).flattenToString()
+        add(
+            "Abrir direto o guardião",
+            Intent("android.settings.ACCESSIBILITY_DETAILS_SETTINGS")
+                .putExtra(Intent.EXTRA_COMPONENT_NAME, guard),
+        )
+        for (info in pm.queryIntentActivities(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS), 0)) {
+            val a = info.activityInfo
+            add("Acessibilidade (${shortPackage(a.packageName)})", Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).setClassName(a.packageName, a.name))
+        }
+        // Telas escondidas: atividades exportadas com "accessib" no nome, em apps do sistema.
+        val packages = try {
+            pm.getInstalledPackages(android.content.pm.PackageManager.GET_ACTIVITIES)
+        } catch (e: Exception) {
+            emptyList()
+        }
+        for (pkg in packages) {
+            val system = (pkg.applicationInfo?.flags ?: 0) and android.content.pm.ApplicationInfo.FLAG_SYSTEM != 0
+            if (!system) continue
+            for (a in pkg.activities.orEmpty()) {
+                if (!a.exported || !a.enabled || !a.name.contains("ccessib", ignoreCase = true)) continue
+                if (a.permission != null) continue
+                val name = a.name.substringAfterLast('.').removeSuffix("Activity")
+                add("$name (${shortPackage(a.packageName)})", Intent().setClassName(a.packageName, a.name))
+            }
+        }
+        return found.values.toList()
+    }
+
+    private fun shortPackage(pkg: String) = when {
+        pkg == TV_SETTINGS -> "Android TV"
+        pkg.contains("settings") -> "Configurações"
+        else -> pkg.substringAfterLast('.')
+    }
+
+    fun openScreen(context: Context, screen: Screen) = open(context, screen.intent)
 
     /** Permissão "Sobrepor a outros apps": deixa a HY320 Home reabrir sozinha depois de atualizar. */
     fun openOverlayPermission(context: Context) {
