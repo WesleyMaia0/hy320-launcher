@@ -15,8 +15,8 @@ import java.net.URL
 import java.util.concurrent.Executors
 
 /**
- * Atualização pelo GitHub: lê o último Release do repositório, e se o número
- * da versão (tag "vN") for maior que o instalado, baixa o APK e instala.
+ * Atualização pelo GitHub: lê o version.json do último Release e, se o número
+ * da versão for maior que o instalado, baixa o APK e instala.
  */
 class Updater(
     private val context: Context,
@@ -40,18 +40,21 @@ class Updater(
 
         executor.execute {
             try {
-                val release = JSONObject(httpGet("https://api.github.com/repos/$repo/releases/latest"))
-                val latest = release.optString("tag_name").removePrefix("v").toIntOrNull() ?: 0
+                // Arquivo publicado junto com cada Release; o endereço de download
+                // do GitHub não tem o limite de 60 consultas/hora da API.
+                val info = JSONObject(httpGet("https://github.com/$repo/releases/latest/download/version.json"))
+                val latest = info.optInt("versionCode", 0)
                 if (latest <= BuildConfig.VERSION_CODE) {
                     if (manual) post("Você já está na versão mais nova (v${BuildConfig.VERSION_CODE})")
                     return@execute
                 }
 
-                val url = findApkUrl(release)
-                if (url == null) {
+                val apkName = info.optString("apk")
+                if (apkName.isEmpty()) {
                     if (manual) post("A versão v$latest não tem APK")
                     return@execute
                 }
+                val url = "https://github.com/$repo/releases/download/v$latest/$apkName"
 
                 post("Baixando versão v$latest…")
                 val apk = File(context.cacheDir, "update.apk")
@@ -67,22 +70,13 @@ class Updater(
         }
     }
 
-    private fun findApkUrl(release: JSONObject): String? {
-        val assets = release.optJSONArray("assets") ?: return null
-        for (i in 0 until assets.length()) {
-            val asset = assets.getJSONObject(i)
-            if (asset.optString("name").endsWith(".apk")) return asset.optString("browser_download_url")
-        }
-        return null
-    }
-
     private fun open(url: String): HttpURLConnection {
         val conn = URL(url).openConnection() as HttpURLConnection
         conn.connectTimeout = 15_000
         conn.readTimeout = 30_000
         conn.instanceFollowRedirects = true
+        conn.useCaches = false
         conn.setRequestProperty("User-Agent", "HY320-Launcher")
-        conn.setRequestProperty("Accept", "application/vnd.github+json")
         val code = conn.responseCode
         if (code != HttpURLConnection.HTTP_OK) {
             conn.disconnect()

@@ -50,21 +50,24 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: gradle :app:assembleRelease --no-daemon --stacktrace
 
-      - name: Nomear APK
-        run: cp app/build/outputs/apk/release/app-release.apk "HY320-Launcher-v${VERSION_CODE}.apk"
+      - name: Nomear APK e gerar version.json
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk "HY320-Launcher-v${VERSION_CODE}.apk"
+          printf '{"versionCode":%s,"apk":"HY320-Launcher-v%s.apk"}\n' "$VERSION_CODE" "$VERSION_CODE" > version.json
+          cat version.json
 
       - uses: actions/upload-artifact@v4
         with:
           name: HY320-Launcher-v${{ github.run_number }}
           path: HY320-Launcher-v${{ github.run_number }}.apk
 
-      # O projetor procura o Release mais recente e se atualiza sozinho.
+      # O projetor lê o version.json do Release mais recente e se atualiza sozinho.
       - name: Publicar Release
         if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
           NOTES: ${{ github.event.head_commit.message }}
         run: |
-          gh release create "v${VERSION_CODE}" "HY320-Launcher-v${VERSION_CODE}.apk" \
+          gh release create "v${VERSION_CODE}" "HY320-Launcher-v${VERSION_CODE}.apk" version.json \
             --title "Versão ${VERSION_CODE}" \
             --notes "${NOTES:-Publicação manual}"
