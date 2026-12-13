@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">HY320 Home</string>
+    <string name="meus_apps">Meus apps</string>
+    <string name="hdmi">HDMI</string>
+    <string name="youtube">YouTube</string>
+    <string name="netflix">Netflix</string>
+    <string name="configuracoes">Configurações</string>
+    <string name="atualizar">Verificar atualizações</string>
+</resources>

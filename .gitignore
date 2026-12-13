@@ -1,0 +1,16 @@
+# Build
+build/
+.gradle/
+local.properties
+captures/
+.idea/
+*.iml
+.kotlin/
+
+# Chaves de assinatura: NUNCA versionar
+*.jks
+*.p12
+*.keystore
+
+# Ferramentas locais (ADB, APKs para pendrive)
+ferramentas/

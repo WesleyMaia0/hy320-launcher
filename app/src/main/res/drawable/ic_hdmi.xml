@@ -1,0 +1,8 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp" android:height="96dp" android:viewportWidth="24" android:viewportHeight="24">
+    <!-- Conector HDMI -->
+    <path android:fillColor="#FFFFFFFF" android:pathData="M3,6h18v6l-3,4H6L3,12z" />
+    <path android:fillColor="#FF160A30" android:pathData="M6,8.5h12v2H6z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M10,16h4v3h-4z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M11,19h2v3h-2z" />
+</vector>
