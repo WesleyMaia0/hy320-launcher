@@ -28,8 +28,14 @@ class Updater(
     @Volatile
     private var busy = false
 
+    /** Momento da última verificação (para não consultar o GitHub sem necessidade). */
+    @Volatile
+    var lastCheckAt = 0L
+        private set
+
     fun check(manual: Boolean) {
         if (busy) return
+        lastCheckAt = System.currentTimeMillis()
         val repo = BuildConfig.GITHUB_REPO
         if (repo.startsWith("OWNER/")) {
             if (manual) post("Atualização automática ainda não configurada")

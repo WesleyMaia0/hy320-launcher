@@ -96,6 +96,7 @@ class MainActivity : Activity() {
         reloadApps()
         hdmiCard.requestFocus()
         playIntro()
+        announceUpdate()
         // Primeira verificação depois que o projetor terminou de ligar.
         handler.postDelayed(periodicCheck, FIRST_CHECK_DELAY_MS)
     }
@@ -286,6 +287,12 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        // Ao voltar para a tela inicial, verifica se já passou meia hora desde a última consulta.
+        if (updater.lastCheckAt != 0L &&
+            System.currentTimeMillis() - updater.lastCheckAt > RECHECK_AFTER_MS
+        ) {
+            updater.check(manual = false)
+        }
         val isDefault = DefaultHome.isDefault(this)
         makeDefaultButton.visibility = if (isDefault) View.GONE else View.VISIBLE
         // Pergunta sozinha uma vez por abertura; depois fica o botão na barra de cima.
@@ -387,6 +394,19 @@ class MainActivity : Activity() {
         }
     }
 
+    /** Depois de uma atualização, avisa na tela qual versão acabou de chegar. */
+    private fun announceUpdate() {
+        val prefs = getSharedPreferences("hy320", MODE_PRIVATE)
+        val previous = prefs.getInt("lastVersion", 0)
+        if (previous != 0 && previous < BuildConfig.VERSION_CODE) {
+            handler.postDelayed({
+                showStatus("Atualizado: v$previous → $versionText ✓")
+                Toast.makeText(this, "HY320 Home atualizada para $versionText", Toast.LENGTH_LONG).show()
+            }, 1_000L)
+        }
+        prefs.edit().putInt("lastVersion", BuildConfig.VERSION_CODE).apply()
+    }
+
     private fun showStatus(message: String) {
         status.text = message
         handler.removeCallbacks(resetStatus)
@@ -401,5 +421,6 @@ class MainActivity : Activity() {
         const val FIRST_CHECK_DELAY_MS = 20_000L
         const val UPDATE_INTERVAL_MS = 6 * 60 * 60 * 1000L
         const val STATUS_TIMEOUT_MS = 8_000L
+        const val RECHECK_AFTER_MS = 30 * 60 * 1000L
     }
 }
