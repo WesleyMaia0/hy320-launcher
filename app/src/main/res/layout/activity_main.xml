@@ -58,6 +58,23 @@
             android:textColor="@color/branco_70"
             android:textSize="13sp" />
 
+        <TextView
+            android:id="@+id/btnMakeDefault"
+            android:layout_width="wrap_content"
+            android:layout_height="52dp"
+            android:layout_marginEnd="14dp"
+            android:background="@drawable/btn_pill_bg"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center"
+            android:paddingStart="22dp"
+            android:paddingEnd="22dp"
+            android:text="@string/tornar_padrao"
+            android:textColor="@color/branco"
+            android:textSize="15sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
+
         <ImageButton
             android:id="@+id/btnUpdate"
             style="@style/TopButton"

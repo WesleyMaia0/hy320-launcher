@@ -38,6 +38,8 @@ class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var hdmiCard: View
     private lateinit var featured: List<Featured>
+    private lateinit var makeDefaultButton: View
+    private var askedThisSession = false
 
     private var apps: List<AppEntry> = emptyList()
     private val io = Executors.newSingleThreadExecutor()
@@ -140,10 +142,43 @@ class MainActivity : Activity() {
     private fun setupTopBar() {
         val update = findViewById<View>(R.id.btnUpdate)
         val settings = findViewById<View>(R.id.btnSettings)
+        makeDefaultButton = findViewById(R.id.btnMakeDefault)
         update.setOnClickListener { updater.check(manual = true) }
         settings.setOnClickListener { openSettings() }
+        makeDefaultButton.setOnClickListener { askToBeDefault() }
         FocusAnim.attach(update, 1.15f)
         FocusAnim.attach(settings, 1.15f)
+        FocusAnim.attach(makeDefaultButton, 1.1f)
+    }
+
+    // ---------- Tela inicial padrão ----------
+
+    override fun onResume() {
+        super.onResume()
+        val isDefault = DefaultHome.isDefault(this)
+        makeDefaultButton.visibility = if (isDefault) View.GONE else View.VISIBLE
+        // Pergunta sozinha uma vez por abertura; depois fica o botão na barra de cima.
+        if (!isDefault && !askedThisSession) {
+            askedThisSession = true
+            handler.postDelayed({ askToBeDefault() }, 1_200L)
+        }
+    }
+
+    private fun askToBeDefault() {
+        if (!DefaultHome.request(this)) {
+            toast("Este projetor não permite trocar a tela inicial por aqui")
+        }
+    }
+
+    @Deprecated("Usado pelo pedido de tela inicial padrão")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        @Suppress("DEPRECATION")
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == DefaultHome.REQUEST_CODE && DefaultHome.isDefault(this)) {
+            makeDefaultButton.visibility = View.GONE
+            hdmiCard.requestFocus()
+            toast("Pronto! HY320 Home agora é a tela inicial")
+        }
     }
 
     /** Entrada suave: cada bloco sobe e aparece em sequência. */

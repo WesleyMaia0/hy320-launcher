@@ -20,6 +20,16 @@
             <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
         </intent>
         <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
+        <intent>
+            <action android:name="android.app.role.action.REQUEST_ROLE" />
+        </intent>
+        <intent>
+            <action android:name="android.settings.HOME_SETTINGS" />
+        </intent>
+        <intent>
             <action android:name="android.media.tv.TvInputService" />
         </intent>
         <intent>
