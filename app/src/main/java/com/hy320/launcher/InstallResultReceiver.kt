@@ -22,7 +22,7 @@ class InstallResultReceiver : BroadcastReceiver() {
                 }
                 confirm?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)?.let { context.startActivity(it) }
             }
-            PackageInstaller.STATUS_SUCCESS -> Unit // o Android reabre a tela inicial já atualizada
+            PackageInstaller.STATUS_SUCCESS -> HomeReturn.bringBack(context)
             else -> {
                 val msg = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "erro desconhecido"
                 Toast.makeText(context, "Atualização não instalada: $msg", Toast.LENGTH_LONG).show()

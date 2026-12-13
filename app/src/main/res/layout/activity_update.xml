@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/bg_main"
+    android:clipChildren="false">
+
+    <LinearLayout
+        android:id="@+id/updCard"
+        android:layout_width="760dp"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:background="@drawable/update_card_bg"
+        android:clipChildren="false"
+        android:clipToPadding="false"
+        android:orientation="vertical"
+        android:padding="40dp">
+
+        <ImageView
+            android:layout_width="64dp"
+            android:layout_height="64dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_launcher" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="18dp"
+            android:text="Nova atualização disponível!"
+            android:textColor="@color/branco"
+            android:textSize="30sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/updVersion"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:background="@drawable/version_pill_bg"
+            android:paddingStart="14dp"
+            android:paddingTop="6dp"
+            android:paddingEnd="14dp"
+            android:paddingBottom="6dp"
+            android:textColor="@color/branco"
+            android:textSize="14sp" />
+
+        <TextView
+            style="@style/OptSection"
+            android:layout_marginTop="24dp"
+            android:text="O que mudou" />
+
+        <ScrollView
+            android:layout_width="match_parent"
+            android:layout_height="190dp"
+            android:fadeScrollbars="false"
+            android:focusable="false">
+
+            <TextView
+                android:id="@+id/updNotes"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:lineSpacingExtra="4dp"
+                android:textColor="@color/branco"
+                android:textSize="16sp" />
+        </ScrollView>
+
+        <ProgressBar
+            android:id="@+id/updProgress"
+            style="@android:style/Widget.ProgressBar.Horizontal"
+            android:layout_width="match_parent"
+            android:layout_height="12dp"
+            android:layout_marginTop="24dp"
+            android:max="100"
+            android:progressDrawable="@drawable/mem_bar"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/updStatus"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:textColor="@color/branco_70"
+            android:textSize="15sp"
+            android:visibility="gone" />
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="28dp"
+            android:clipChildren="false"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/btnInstall"
+                style="@style/PillButton"
+                android:paddingStart="34dp"
+                android:paddingEnd="34dp"
+                android:text="Instalar agora" />
+
+            <TextView
+                android:id="@+id/btnLater"
+                style="@style/PillButton"
+                android:layout_marginStart="18dp"
+                android:text="Depois" />
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

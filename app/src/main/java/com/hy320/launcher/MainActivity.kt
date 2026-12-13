@@ -47,6 +47,8 @@ class MainActivity : Activity() {
     private lateinit var featured: List<Featured>
     private lateinit var makeDefaultButton: View
     private var askedThisSession = false
+    private var resumed = false
+    private var pendingRelease: Updater.Release? = null
     private lateinit var search: EditText
     private lateinit var gridTitle: TextView
     private lateinit var grid: RecyclerView
@@ -80,7 +82,7 @@ class MainActivity : Activity() {
         repo = AppRepository(this)
         status = findViewById(R.id.status)
         status.text = versionText
-        updater = Updater(this, ::showStatus)
+        updater = Updater(this, ::showStatus, ::onUpdateAvailable)
 
         setupFeatured()
         setupGrid()
@@ -285,8 +287,16 @@ class MainActivity : Activity() {
 
     // ---------- Tela inicial padrão ----------
 
+    override fun onPause() {
+        resumed = false
+        super.onPause()
+    }
+
     override fun onResume() {
         super.onResume()
+        resumed = true
+        // Atualização encontrada enquanto outro app estava aberto: mostra agora.
+        pendingRelease?.let { pendingRelease = null; onUpdateAvailable(it, manual = false) }
         // Ao voltar para a tela inicial, verifica se já passou meia hora desde a última consulta.
         if (updater.lastCheckAt != 0L &&
             System.currentTimeMillis() - updater.lastCheckAt > RECHECK_AFTER_MS
@@ -392,6 +402,21 @@ class MainActivity : Activity() {
         } catch (e: ActivityNotFoundException) {
             toast("Instale uma loja (Aurora Store) para baixar o $title")
         }
+    }
+
+    // ---------- Atualização ----------
+
+    private fun onUpdateAvailable(release: Updater.Release, manual: Boolean) {
+        if (!resumed) {
+            pendingRelease = release // não interrompe o filme/HDMI; mostra ao voltar
+            return
+        }
+        val prefs = getSharedPreferences("hy320", MODE_PRIVATE)
+        val postponedAt = prefs.getLong("postponed_${release.versionCode}", 0L)
+        // Se a pessoa escolheu "Depois", só pergunta de novo em 6 horas (ou pelo botão ⟳).
+        if (!manual && System.currentTimeMillis() - postponedAt < UPDATE_INTERVAL_MS) return
+        prefs.edit().putLong("postponed_${release.versionCode}", System.currentTimeMillis()).apply()
+        startActivity(UpdateActivity.intent(this, release))
     }
 
     /** Depois de uma atualização, avisa na tela qual versão acabou de chegar. */

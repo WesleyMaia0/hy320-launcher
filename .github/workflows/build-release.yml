@@ -51,9 +51,15 @@ jobs:
         run: gradle :app:assembleRelease --no-daemon --stacktrace
 
       - name: Nomear APK e gerar version.json
+        env:
+          NOTES: ${{ github.event.head_commit.message }}
         run: |
           cp app/build/outputs/apk/release/app-release.apk "HY320-Launcher-v${VERSION_CODE}.apk"
-          printf '{"versionCode":%s,"apk":"HY320-Launcher-v%s.apk"}\n' "$VERSION_CODE" "$VERSION_CODE" > version.json
+          # "O que mudou" = mensagem do commit, sem as linhas de coautoria.
+          CLEAN=$(printf '%s\n' "${NOTES:-Melhorias e correções.}" | grep -vi '^co-authored-by:' || true)
+          printf '%s\n' "$CLEAN" > notes.txt
+          jq -n --argjson v "$VERSION_CODE" --arg apk "HY320-Launcher-v${VERSION_CODE}.apk" --rawfile notes notes.txt \
+            '{versionCode: $v, apk: $apk, notes: ($notes | rtrimstr("\n"))}' > version.json
           cat version.json
 
       - uses: actions/upload-artifact@v4
@@ -66,8 +72,7 @@ jobs:
         if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
-          NOTES: ${{ github.event.head_commit.message }}
         run: |
           gh release create "v${VERSION_CODE}" "HY320-Launcher-v${VERSION_CODE}.apk" version.json \
             --title "Versão ${VERSION_CODE}" \
-            --notes "${NOTES:-Publicação manual}"
+            --notes-file notes.txt
