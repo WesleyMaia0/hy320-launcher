@@ -11,5 +11,6 @@
     <string name="pesquisar">Pesquisar apps, YouTube, web…</string>
     <string name="otimizar">Otimizar</string>
     <string name="guardiao">HY320 Home: guardião da tela inicial</string>
-    <string name="guardiao_descricao">Mantém a HY320 Home como tela inicial: se a tela antiga do fabricante aparecer, volta na hora para a HY320 Home. Não lê nada do que aparece na tela.</string>
+    <string name="guardiao_descricao">Mantém a HY320 Home como tela inicial: se a tela antiga do fabricante aparecer, volta na hora para a HY320 Home. Também confirma sozinho a instalação das atualizações da própria HY320 Home, só quando você pede pela tela de atualização. Não lê nem guarda nada de outros apps.</string>
+    <string name="protetor_nome">HY320 Home: fotos</string>
 </resources>

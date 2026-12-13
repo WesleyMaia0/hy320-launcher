@@ -13,6 +13,13 @@ import java.net.URL
 /** Download e instalação do APK de atualização. Chamar fora da thread principal. */
 object UpdateInstaller {
 
+    /**
+     * Até quando o Guardião pode confirmar sozinho o aviso "Instalar" do Android.
+     * Só é ligado quando a pessoa clica em "Instalar agora" na nossa tela.
+     */
+    @Volatile
+    var autoConfirmUntil = 0L
+
     private fun open(url: String): HttpURLConnection {
         val conn = URL(url).openConnection() as HttpURLConnection
         conn.connectTimeout = 15_000
@@ -33,6 +40,16 @@ object UpdateInstaller {
         val conn = open(url)
         try {
             return conn.inputStream.bufferedReader().use { it.readText() }
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    /** Baixa um arquivo qualquer (fotos do protetor de tela). */
+    fun downloadTo(url: String, target: File) {
+        val conn = open(url)
+        try {
+            conn.inputStream.use { input -> target.outputStream().use { input.copyTo(it) } }
         } finally {
             conn.disconnect()
         }
@@ -80,6 +97,7 @@ object UpdateInstaller {
                 setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
             }
         }
+        autoConfirmUntil = System.currentTimeMillis() + 3 * 60 * 1000L
         val sessionId = installer.createSession(params)
         installer.openSession(sessionId).use { session ->
             session.openWrite("update.apk", 0, apk.length()).use { out ->

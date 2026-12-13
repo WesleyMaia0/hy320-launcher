@@ -1,0 +1,30 @@
+name: Lista de fotos do protetor
+
+on:
+  push:
+    branches: [main]
+    paths: ['protetor/**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  lista:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Gerar protetor/lista.json
+        run: |
+          cd protetor
+          find . -maxdepth 1 -type f \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' \) -printf '%f\n' \
+            | sort | jq -R . | jq -s '{fotos: .}' > lista.json
+          cat lista.json
+      - name: Salvar a lista
+        run: |
+          if git diff --quiet protetor/lista.json; then echo "Lista sem mudanças"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add protetor/lista.json
+          git commit -m "Atualiza a lista de fotos do protetor [skip ci]"
+          git push

@@ -16,7 +16,10 @@ class FeaturedItem(
     val sub: String,
     val app: AppEntry?,
     val storePackage: String? = null,
-)
+) {
+    /** Apps instalados já se reconhecem pela logo: o cartão mostra só ela, sem o nome embaixo. */
+    val logoOnly: Boolean get() = app != null && image != null
+}
 
 class FeaturedAdapter(
     private val onClick: (FeaturedItem, View) -> Unit,
@@ -57,6 +60,17 @@ class FeaturedAdapter(
         holder.icon.setImageDrawable(item.image)
         holder.title.text = item.title
         holder.sub.text = item.sub
+        val logoOnly = item.logoOnly
+        holder.title.visibility = if (logoOnly) View.GONE else View.VISIBLE
+        holder.sub.visibility = if (logoOnly) View.GONE else View.VISIBLE
+        holder.itemView.contentDescription = item.title
+        val density = holder.itemView.resources.displayMetrics.density
+        (holder.icon.layoutParams as ViewGroup.MarginLayoutParams).apply {
+            // Só a logo: ocupa o cartão inteiro. Com texto: 100dp acima do nome.
+            height = if (logoOnly) ViewGroup.LayoutParams.MATCH_PARENT else (100 * density).toInt()
+            bottomMargin = if (logoOnly) 0 else (18 * density).toInt()
+            holder.icon.layoutParams = this
+        }
         holder.itemView.setOnClickListener { onClick(item, it) }
         holder.itemView.setOnLongClickListener {
             onLongClick(item, it)

@@ -34,7 +34,11 @@ class SettingsActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        // Atualiza status (ex.: guardião ligado) ao voltar de uma tela do sistema.
+        refreshTiles()
+    }
+
+    /** Atualiza os textos (ex.: guardião ligado) ao voltar de uma tela do sistema. */
+    private fun refreshTiles() {
         for ((tile, view) in tiles) view.findViewById<TextView>(R.id.setSub).text = tile.sub()
     }
 
@@ -44,6 +48,7 @@ class SettingsActivity : Activity() {
                 if (HomeGuardService.isEnabled(this)) "Ativo ✓ a tela antiga não aparece mais"
                 else "Desligado: toque para ativar"
             }) { openGuardSetup() },
+            Tile(R.drawable.ic_photo, "Protetor de tela", { screensaverSummary() }) { showScreensaverMenu() },
             Tile(R.drawable.ic_wifi, "Wi-Fi", { wifiSummary() }) { open(Settings.ACTION_WIFI_SETTINGS) },
             Tile(R.drawable.ic_bluetooth, "Bluetooth", { "Controles, fones e caixas de som" }) {
                 open(Settings.ACTION_BLUETOOTH_SETTINGS)
@@ -96,6 +101,66 @@ class SettingsActivity : Activity() {
 
     private fun open(action: String) = SystemScreens.openSetting(this, action)
 
+    // ---------- Protetor de tela ----------
+
+    private var photoCount = -1
+
+    private fun screensaverSummary(): String {
+        if (photoCount < 0) {
+            Thread {
+                val count = PhotoSource.all(this).size
+                runOnUiThread {
+                    photoCount = count
+                    refreshTiles()
+                }
+            }.start()
+            return "Fotos da pasta HY320 e do GitHub"
+        }
+        val pen = if (PhotoSource.hasMediaPermission(this)) "" else " · toque para liberar o pendrive"
+        return "$photoCount fotos$pen"
+    }
+
+    private fun showScreensaverMenu() {
+        val options = mutableListOf(
+            AppMenu.Option("Usar as fotos da HY320 como protetor") {
+                Actions.toast(this, "Escolha \"HY320 Home: fotos\" como protetor de tela")
+                open(Settings.ACTION_DREAM_SETTINGS)
+            },
+            AppMenu.Option("Baixar fotos do GitHub agora") { syncPhotos() },
+        )
+        if (!PhotoSource.hasMediaPermission(this)) {
+            options.add(1, AppMenu.Option("Permitir ler fotos do pendrive") {
+                requestPermissions(arrayOf(PhotoSource.mediaPermission), REQUEST_PHOTOS)
+            })
+        }
+        AppMenu.show(this, "Protetor de tela", getDrawable(R.drawable.ic_photo), options)
+    }
+
+    private fun syncPhotos() {
+        Actions.toast(this, "Baixando fotos do GitHub…")
+        Thread {
+            val message = try {
+                PhotoSource.syncOnline(this)
+                "Fotos atualizadas ✓"
+            } catch (e: Exception) {
+                "Não foi possível baixar: ${e.message ?: e.javaClass.simpleName}"
+            }
+            runOnUiThread {
+                Actions.toast(this, message)
+                photoCount = -1
+                refreshTiles()
+            }
+        }.start()
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQUEST_PHOTOS) {
+            photoCount = -1
+            refreshTiles()
+        }
+    }
+
     private fun openGuardSetup() {
         if (HomeGuardService.isEnabled(this)) {
             Actions.toast(this, "O guardião já está ativo")
@@ -130,6 +195,7 @@ class SettingsActivity : Activity() {
     }
 
     private companion object {
+        const val REQUEST_PHOTOS = 31
         val PICTURE = Regex("keystone|trapez|imagem|picture", RegexOption.IGNORE_CASE)
     }
 }

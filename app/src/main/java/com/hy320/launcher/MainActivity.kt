@@ -39,6 +39,7 @@ class MainActivity : Activity() {
     private val periodicCheck = object : Runnable {
         override fun run() {
             updater.check(manual = false)
+            syncPhotos()
             handler.postDelayed(this, UPDATE_INTERVAL_MS)
         }
     }
@@ -161,6 +162,18 @@ class MainActivity : Activity() {
 
     // ---------- Dados ----------
 
+    /** Baixa as fotos novas do protetor de tela (pasta "protetor" do GitHub). */
+    private fun syncPhotos() {
+        if (io.isShutdown) return
+        io.execute {
+            try {
+                PhotoSource.syncOnline(this)
+            } catch (e: Exception) {
+                // sem internet agora; tenta de novo mais tarde
+            }
+        }
+    }
+
     private fun reloadApps() {
         if (io.isShutdown) return
         io.execute {
@@ -176,6 +189,7 @@ class MainActivity : Activity() {
 
     /** Monta destaques e grade a partir dos apps e das escolhas salvas. */
     private fun refreshHome() {
+        hideSystemSettingsOnce()
         val featured = resolveFeatured()
         featuredAdapter.submit(featured)
 
@@ -189,6 +203,23 @@ class MainActivity : Activity() {
 
         val items = apps.filterNot { it.packageName in exclude }.map<AppEntry, GridItem> { GridItem.App(it) }
         gridAdapter.submit(if (hidden.isEmpty()) items else items + GridItem.Hidden(hidden.size))
+    }
+
+    /**
+     * Os apps "Configurações" do fabricante abrem telas que voltam para a tela antiga. As nossas
+     * configurações (botão no canto superior direito) já cobrem tudo, então eles vão uma única vez
+     * para "Apps ocultos". Não dá para desinstalar: são apps do sistema. A pessoa pode reexibir.
+     */
+    private fun hideSystemSettingsOnce() {
+        val prefs = getSharedPreferences("hy320", MODE_PRIVATE)
+        if (prefs.getBoolean("settingsHidden", false) || apps.isEmpty()) return
+        val settingsApps = apps.filter { app ->
+            app.packageName != packageName &&
+                Actions.isSystemApp(this, app.packageName) &&
+                (SETTINGS_LABEL.containsMatchIn(app.label) || app.packageName.endsWith(".settings"))
+        }.map { it.packageName }
+        if (settingsApps.isNotEmpty()) HomePrefs.setHidden(this, HomePrefs.hidden(this) + settingsApps)
+        prefs.edit().putBoolean("settingsHidden", true).apply()
     }
 
     private fun resolveFeatured(): List<FeaturedItem> = HomePrefs.pinned(this).mapNotNull { key ->
@@ -399,6 +430,7 @@ class MainActivity : Activity() {
         const val KEY_YOUTUBE = "youtube"
         const val KEY_NETFLIX = "netflix"
         const val GRID_COLUMNS = 6
+        val SETTINGS_LABEL = Regex("configura|settings|defini", RegexOption.IGNORE_CASE)
         const val FIRST_CHECK_DELAY_MS = 20_000L
         const val UPDATE_INTERVAL_MS = 6 * 60 * 60 * 1000L
         const val RECHECK_AFTER_MS = 30 * 60 * 1000L
