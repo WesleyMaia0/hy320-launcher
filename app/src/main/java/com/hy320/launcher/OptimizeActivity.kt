@@ -46,6 +46,7 @@ class OptimizeActivity : Activity() {
     private lateinit var memBar: ProgressBar
     private lateinit var bloatList: LinearLayout
     private lateinit var animTitle: TextView
+    private var pendingUninstall: Bloat? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -175,17 +176,10 @@ class OptimizeActivity : Activity() {
             } else {
                 "Limpador de memória: a HY320 Home já faz isso"
             }
-            row.findViewById<TextView>(R.id.bloatSub).text = when {
-                !item.isEnabled -> "Desativado ✓ · ${item.packageName}"
-                item.isSystem -> "$what · app do sistema: pode ser desativado"
-                else -> what
-            }
+            row.findViewById<TextView>(R.id.bloatSub).text =
+                if (item.isEnabled) what else "Desativado ✓ · ${item.packageName}"
             val button = row.findViewById<TextView>(R.id.bloatButton)
-            button.text = when {
-                !item.isEnabled -> "Detalhes"
-                item.isSystem -> "Desativar"
-                else -> "Desinstalar"
-            }
+            button.text = if (item.isEnabled) "Desinstalar" else "Detalhes"
             button.setOnClickListener { remove(item) }
             FocusAnim.attach(button, 1.08f)
             bloatList.addView(row)
@@ -193,37 +187,71 @@ class OptimizeActivity : Activity() {
     }
 
     private fun remove(item: Bloat) {
+        if (!item.isEnabled) {
+            SystemScreens.openAppDetails(this, item.packageName)
+            return
+        }
         if (item.isLauncher && !DefaultHome.isDefault(this)) {
             toast("Antes, defina a HY320 Home como tela inicial")
             return
         }
-        val proceed = {
-            if (!item.isEnabled || item.isSystem) {
-                // App de sistema não pode ser desinstalado sem root: desativar tem o mesmo efeito.
-                if (item.isEnabled) toast("Clique em \"Desativar\" e confirme")
-                SystemScreens.openAppDetails(this, item.packageName)
-            } else {
-                try {
-                    startActivity(Intent(Intent.ACTION_DELETE, Uri.fromParts("package", item.packageName, null)))
-                } catch (e: Exception) {
-                    SystemScreens.openAppDetails(this, item.packageName)
-                }
-            }
-        }
-        if (item.isLauncher && item.isEnabled) {
+        if (item.isLauncher) {
             AlertDialog.Builder(this)
-                .setTitle("Remover ${item.label}?")
-                .setMessage(
-                    "A HY320 Home já é a sua tela inicial, então a antiga não faz falta.\n\n" +
-                        "Ela será DESATIVADA, não apagada. Para trazer de volta: Configurações → Apps → " +
-                        "${item.label} → Ativar."
-                )
-                .setPositiveButton("Continuar") { _, _ -> proceed() }
+                .setTitle("Desinstalar ${item.label}?")
+                .setMessage("A HY320 Home já é a sua tela inicial, então a antiga não faz falta.")
+                .setPositiveButton("Desinstalar") { _, _ -> requestUninstall(item) }
                 .setNegativeButton("Cancelar", null)
                 .show()
         } else {
-            proceed()
+            requestUninstall(item)
         }
+    }
+
+    /** Pede ao Android para desinstalar (abre a confirmação do sistema). */
+    private fun requestUninstall(item: Bloat) {
+        pendingUninstall = item
+        @Suppress("DEPRECATION")
+        val intent = Intent(Intent.ACTION_UNINSTALL_PACKAGE, Uri.fromParts("package", item.packageName, null))
+            .putExtra(Intent.EXTRA_RETURN_RESULT, true)
+        try {
+            @Suppress("DEPRECATION")
+            startActivityForResult(intent, REQUEST_UNINSTALL)
+        } catch (e: Exception) {
+            offerDisable(item)
+        }
+    }
+
+    @Deprecated("Resultado da desinstalação")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        @Suppress("DEPRECATION")
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != REQUEST_UNINSTALL) return
+        val item = pendingUninstall ?: return
+        pendingUninstall = null
+        when {
+            resultCode == RESULT_OK -> toast("${item.label} desinstalado ✓")
+            item.isSystem -> offerDisable(item)
+        }
+    }
+
+    /**
+     * Apps que vieram de fábrica (do sistema) o Android não deixa desinstalar
+     * sem cabo/ADB. Desativar é o máximo possível por aqui.
+     */
+    private fun offerDisable(item: Bloat) {
+        AlertDialog.Builder(this)
+            .setTitle("O Android não deixou desinstalar")
+            .setMessage(
+                "${item.label} veio de fábrica no sistema do projetor, e o Android só permite " +
+                    "desinstalar esse tipo de app com o cabo de dados (ADB).\n\n" +
+                    "Por aqui, o máximo é DESATIVAR: o app para de rodar, some da tela e não ocupa memória."
+            )
+            .setPositiveButton("Desativar") { _, _ ->
+                toast("Clique em \"Desativar\" e confirme")
+                SystemScreens.openAppDetails(this, item.packageName)
+            }
+            .setNegativeButton("Manter", null)
+            .show()
     }
 
     // ---------- Ajustes ----------
@@ -250,6 +278,7 @@ class OptimizeActivity : Activity() {
     private companion object {
         const val GB = 1024.0 * 1024 * 1024
         const val MB = 1024L * 1024
+        const val REQUEST_UNINSTALL = 77
         val CLEANER = Regex("clear.?memory|clean.?master|cleaner|booster|cptp.?launcher", RegexOption.IGNORE_CASE)
         val SYSTEM_HOME_PACKAGES = setOf("com.android.tv.settings", "com.android.settings", "com.android.provision")
     }
