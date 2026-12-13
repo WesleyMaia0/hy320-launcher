@@ -48,6 +48,10 @@ class SettingsActivity : Activity() {
                 if (HomeGuardService.isEnabled(this)) "Ativo ✓ a tela antiga não aparece mais"
                 else "Desligado: toque para ativar"
             }) { openGuardSetup() },
+            Tile(R.drawable.ic_update, "Reabrir depois de atualizar", {
+                if (Settings.canDrawOverlays(this)) "Ativo ✓ volta sozinha para a HY320 Home"
+                else "Toque e ative \"Sobrepor a outros apps\""
+            }) { openOverlaySetup() },
             Tile(R.drawable.ic_photo, "Protetor de tela", { screensaverSummary() }) { showScreensaverMenu() },
             Tile(R.drawable.ic_wifi, "Wi-Fi", { wifiSummary() }) { open(Settings.ACTION_WIFI_SETTINGS) },
             Tile(R.drawable.ic_bluetooth, "Bluetooth", { "Controles, fones e caixas de som" }) {
@@ -167,7 +171,16 @@ class SettingsActivity : Activity() {
             return
         }
         Actions.toast(this, "Em Acessibilidade, abra \"HY320 Home: guardião da tela inicial\" e ative")
-        open(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+        SystemScreens.openAccessibility(this)
+    }
+
+    private fun openOverlaySetup() {
+        if (Settings.canDrawOverlays(this)) {
+            Actions.toast(this, "Já está ativo")
+            return
+        }
+        Actions.toast(this, "Ative \"HY320 Home\" em Sobrepor a outros apps")
+        SystemScreens.openOverlayPermission(this)
     }
 
     /** Usa o app de imagem/keystone do fabricante, se existir. */

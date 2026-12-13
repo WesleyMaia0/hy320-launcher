@@ -5,6 +5,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.graphics.Color
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -133,6 +134,9 @@ class MainActivity : Activity() {
         optimize.setOnClickListener { startActivity(Intent(this, OptimizeActivity::class.java)) }
         update.setOnClickListener { updater.check(manual = true) }
         settings.setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
+        val calendar = findViewById<View>(R.id.btnCalendar)
+        calendar.setOnClickListener { startActivity(Intent(this, CalendarActivity::class.java)) }
+        FocusAnim.attach(calendar, 1.15f)
         makeDefaultButton.setOnClickListener { askToBeDefault() }
 
         FocusAnim.attach(search, 1.03f)
@@ -210,6 +214,13 @@ class MainActivity : Activity() {
      * configurações (botão no canto superior direito) já cobrem tudo, então eles vão uma única vez
      * para "Apps ocultos". Não dá para desinstalar: são apps do sistema. A pessoa pode reexibir.
      */
+    /** App instalado nos destaques: só a logo, com o cartão na cor dela. */
+    private fun featuredApp(key: String, title: String, app: AppEntry): FeaturedItem {
+        val logo = LogoArt.forApp(this, app)
+        return if (logo != null) FeaturedItem(key, title, logo.drawable, "", app, logoBg = logo.background)
+        else FeaturedItem(key, title, app.image, "", app, logoBg = Color.BLACK)
+    }
+
     private fun hideSystemSettingsOnce() {
         val prefs = getSharedPreferences("hy320", MODE_PRIVATE)
         if (prefs.getBoolean("settingsHidden", false) || apps.isEmpty()) return
@@ -230,14 +241,14 @@ class MainActivity : Activity() {
             )
             KEY_YOUTUBE -> alias(key, getString(R.string.youtube), Actions.YOUTUBE_PACKAGES)
             KEY_NETFLIX -> alias(key, getString(R.string.netflix), Actions.NETFLIX_PACKAGES)
-            else -> apps.firstOrNull { it.packageName == key }?.let { FeaturedItem(key, it.label, it.image, "", it) }
+            else -> apps.firstOrNull { it.packageName == key }?.let { featuredApp(key, it.label, it) }
         }
     }
 
     private fun alias(key: String, title: String, packages: List<String>): FeaturedItem {
         val app = packages.firstNotNullOfOrNull { pkg -> apps.firstOrNull { it.packageName == pkg } }
         return if (app != null) {
-            FeaturedItem(key, title, app.image, "", app)
+            featuredApp(key, title, app)
         } else {
             FeaturedItem(key, title, getDrawable(R.drawable.ic_launcher), "Toque para instalar", null, packages.first())
         }

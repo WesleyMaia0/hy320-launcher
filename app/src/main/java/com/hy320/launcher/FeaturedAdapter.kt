@@ -16,9 +16,10 @@ class FeaturedItem(
     val sub: String,
     val app: AppEntry?,
     val storePackage: String? = null,
+    /** Cor do cartão quando ele mostra só a logo (apps instalados). Nulo: cartão com nome (ex.: HDMI). */
+    val logoBg: Int? = null,
 ) {
-    /** Apps instalados já se reconhecem pela logo: o cartão mostra só ela, sem o nome embaixo. */
-    val logoOnly: Boolean get() = app != null && image != null
+    val logoOnly: Boolean get() = logoBg != null
 }
 
 class FeaturedAdapter(
@@ -64,6 +65,12 @@ class FeaturedAdapter(
         holder.title.visibility = if (logoOnly) View.GONE else View.VISIBLE
         holder.sub.visibility = if (logoOnly) View.GONE else View.VISIBLE
         holder.itemView.contentDescription = item.title
+        if (item.logoBg != null) {
+            holder.itemView.background = LogoArt.cardBackground(holder.itemView.context, item.logoBg)
+        } else {
+            holder.itemView.setBackgroundResource(R.drawable.card_featured_bg)
+        }
+        holder.itemView.clipToOutline = true
         val density = holder.itemView.resources.displayMetrics.density
         (holder.icon.layoutParams as ViewGroup.MarginLayoutParams).apply {
             // Só a logo: ocupa o cartão inteiro. Com texto: 100dp acima do nome.

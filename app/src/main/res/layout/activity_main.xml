@@ -94,6 +94,13 @@
                 android:textSize="13sp" />
 
             <ImageButton
+                android:id="@+id/btnCalendar"
+                style="@style/TopButton"
+                android:layout_marginEnd="14dp"
+                android:contentDescription="Calendário"
+                android:src="@drawable/ic_calendar" />
+
+            <ImageButton
                 android:id="@+id/btnOptimize"
                 style="@style/TopButton"
                 android:layout_marginEnd="14dp"
