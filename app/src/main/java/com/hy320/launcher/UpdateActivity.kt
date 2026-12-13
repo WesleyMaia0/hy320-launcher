@@ -9,6 +9,7 @@ import android.view.animation.DecelerateInterpolator
 import android.view.animation.OvershootInterpolator
 import android.widget.ProgressBar
 import android.widget.TextView
+import java.lang.ref.WeakReference
 import java.util.concurrent.Executors
 
 /** Tela "Nova atualização": mostra o que mudou, e baixa e instala ao confirmar. */
@@ -25,6 +26,7 @@ class UpdateActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_update)
+        current = WeakReference(this)
 
         val version = intent.getIntExtra(EXTRA_VERSION, 0)
         findViewById<TextView>(R.id.updVersion).text =
@@ -53,6 +55,7 @@ class UpdateActivity : Activity() {
     }
 
     override fun onDestroy() {
+        if (current?.get() === this) current = null
         io.shutdown()
         super.onDestroy()
     }
@@ -101,7 +104,18 @@ class UpdateActivity : Activity() {
         install.requestFocus()
     }
 
+    /** Mostra a confirmação do Android por cima desta tela (e não da tela antiga do fabricante). */
+    fun showSystemConfirmation(confirm: Intent) {
+        status.text = "Confirme a instalação no aviso do Android"
+        startActivity(confirm)
+    }
+
     companion object {
+        /** A tela de atualização aberta no momento, se houver. */
+        @Volatile
+        var current: WeakReference<UpdateActivity>? = null
+            private set
+
         private const val EXTRA_VERSION = "version"
         private const val EXTRA_URL = "url"
         private const val EXTRA_NOTES = "notes"

@@ -20,7 +20,13 @@ class InstallResultReceiver : BroadcastReceiver() {
                     @Suppress("DEPRECATION")
                     intent.getParcelableExtra(Intent.EXTRA_INTENT)
                 }
-                confirm?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)?.let { context.startActivity(it) }
+                if (confirm == null) return
+                val screen = UpdateActivity.current?.get()
+                if (screen != null && !screen.isFinishing) {
+                    screen.runOnUiThread { screen.showSystemConfirmation(confirm) }
+                } else {
+                    context.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }
             }
             PackageInstaller.STATUS_SUCCESS -> HomeReturn.bringBack(context)
             else -> {
