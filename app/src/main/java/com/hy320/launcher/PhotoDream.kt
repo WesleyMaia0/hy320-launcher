@@ -33,7 +33,9 @@ class PhotoDream : DreamService() {
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        isInteractive = false
+        // Interativo: a tecla que acorda o projetor chega aqui, e o protetor abre a HY320 Home
+        // antes de fechar (ele está na tela, então o Android deixa). Assim não cai no CPTP.
+        isInteractive = true
         isFullscreen = true
         setContentView(R.layout.dream_photos)
         imageA = findViewById(R.id.dreamA)
@@ -50,6 +52,32 @@ class PhotoDream : DreamService() {
                 }
             }
         }
+    }
+
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        if (event.action == android.view.KeyEvent.ACTION_UP) wakeToHome()
+        return true
+    }
+
+    override fun dispatchTouchEvent(event: android.view.MotionEvent): Boolean {
+        if (event.action == android.view.MotionEvent.ACTION_UP) wakeToHome()
+        return true
+    }
+
+    private var leaving = false
+
+    private fun wakeToHome() {
+        if (leaving) return
+        leaving = true
+        try {
+            startActivity(
+                android.content.Intent(this, MainActivity::class.java)
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            )
+        } catch (e: Exception) {
+            // Se não der para abrir, só fecha o protetor.
+        }
+        finish()
     }
 
     override fun onDetachedFromWindow() {

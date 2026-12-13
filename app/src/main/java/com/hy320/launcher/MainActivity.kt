@@ -436,10 +436,11 @@ class MainActivity : Activity() {
         handler.postDelayed(hideStatus, STATUS_TIMEOUT_MS)
     }
 
-    private companion object {
-        const val KEY_HDMI = "hdmi"
-        const val KEY_YOUTUBE = "youtube"
-        const val KEY_NETFLIX = "netflix"
+    companion object {
+        const val EXTRA_JUST_UPDATED = "justUpdated"
+        private const val KEY_HDMI = "hdmi"
+        private const val KEY_YOUTUBE = "youtube"
+        private const val KEY_NETFLIX = "netflix"
         const val GRID_COLUMNS = 6
         val SETTINGS_LABEL = Regex("configura|settings|defini", RegexOption.IGNORE_CASE)
         const val FIRST_CHECK_DELAY_MS = 20_000L

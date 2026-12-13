@@ -106,8 +106,12 @@ object UpdateInstaller {
             }
             val flags = PendingIntent.FLAG_UPDATE_CURRENT or
                 (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0)
-            val callback = PendingIntent.getBroadcast(
-                context, sessionId, Intent(context, InstallResultReceiver::class.java), flags
+            // Resultado entregue a uma tela (e não a um broadcast): o Android deixa ela abrir
+            // a HY320 Home logo depois da atualização, sem cair na tela do fabricante.
+            val callback = PendingIntent.getActivity(
+                context, sessionId,
+                Intent(context, InstallStatusActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                flags,
             )
             session.commit(callback.intentSender)
         }
