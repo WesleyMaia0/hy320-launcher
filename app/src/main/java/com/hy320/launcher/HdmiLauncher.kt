@@ -57,7 +57,7 @@ object HdmiLauncher {
         return true
     }
 
-    private fun findVendorApp(apps: List<AppEntry>): AppEntry? =
+    fun findVendorApp(apps: List<AppEntry>): AppEntry? =
         apps.firstOrNull { nameHint.containsMatchIn(it.packageName) || nameHint.containsMatchIn(it.label) }
 
     private fun openInput(activity: Activity, input: TvInputInfo): Boolean {

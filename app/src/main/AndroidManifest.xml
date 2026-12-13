@@ -89,6 +89,35 @@
             android:launchMode="singleTop"
             android:screenOrientation="landscape" />
 
+        <activity
+            android:name=".SearchActivity"
+            android:exported="false"
+            android:screenOrientation="landscape" />
+
+        <activity
+            android:name=".HiddenAppsActivity"
+            android:exported="false"
+            android:screenOrientation="landscape" />
+
+        <activity
+            android:name=".SettingsActivity"
+            android:exported="false"
+            android:screenOrientation="landscape" />
+
+        <!-- Guardião: se a tela antiga do fabricante aparecer, volta para a HY320 Home -->
+        <service
+            android:name=".HomeGuardService"
+            android:exported="true"
+            android:label="@string/guardiao"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/home_guard" />
+        </service>
+
         <receiver
             android:name=".InstallResultReceiver"
             android:exported="false" />

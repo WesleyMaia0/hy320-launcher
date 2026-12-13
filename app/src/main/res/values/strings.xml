@@ -10,4 +10,6 @@
     <string name="tornar_padrao">Tornar tela inicial</string>
     <string name="pesquisar">Pesquisar apps, YouTube, web…</string>
     <string name="otimizar">Otimizar</string>
+    <string name="guardiao">HY320 Home: guardião da tela inicial</string>
+    <string name="guardiao_descricao">Mantém a HY320 Home como tela inicial: se a tela antiga do fabricante aparecer, volta na hora para a HY320 Home. Não lê nada do que aparece na tela.</string>
 </resources>

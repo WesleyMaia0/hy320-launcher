@@ -1,0 +1,135 @@
+package com.hy320.launcher
+
+import android.app.Activity
+import android.net.ConnectivityManager
+import android.os.Build
+import android.os.Bundle
+import android.os.Environment
+import android.os.StatFs
+import android.provider.Settings
+import android.view.LayoutInflater
+import android.view.View
+import android.widget.GridLayout
+import android.widget.ImageView
+import android.widget.TextView
+import java.net.Inet4Address
+import java.util.Locale
+
+/**
+ * Configurações dentro da HY320 Home. Cada cartão abre a tela certa do sistema
+ * na mesma tarefa: o Voltar sempre retorna para cá.
+ */
+class SettingsActivity : Activity() {
+
+    private class Tile(val icon: Int, val title: String, val sub: () -> String, val action: () -> Unit)
+
+    private val ptBr = Locale("pt", "BR")
+    private val tiles = mutableListOf<Pair<Tile, View>>()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_settings)
+        buildTiles()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // Atualiza status (ex.: guardião ligado) ao voltar de uma tela do sistema.
+        for ((tile, view) in tiles) view.findViewById<TextView>(R.id.setSub).text = tile.sub()
+    }
+
+    private fun buildTiles() {
+        val list = listOf(
+            Tile(R.drawable.ic_shield, "Guardião da tela inicial", {
+                if (HomeGuardService.isEnabled(this)) "Ativo ✓ a tela antiga não aparece mais"
+                else "Desligado: toque para ativar"
+            }) { openGuardSetup() },
+            Tile(R.drawable.ic_wifi, "Wi-Fi", { wifiSummary() }) { open(Settings.ACTION_WIFI_SETTINGS) },
+            Tile(R.drawable.ic_bluetooth, "Bluetooth", { "Controles, fones e caixas de som" }) {
+                open(Settings.ACTION_BLUETOOTH_SETTINGS)
+            },
+            Tile(R.drawable.ic_display, "Imagem", { "Ajuste de tela e keystone" }) { openPicture() },
+            Tile(R.drawable.ic_volume, "Som", { "Volume e saída de áudio" }) { open(Settings.ACTION_SOUND_SETTINGS) },
+            Tile(R.drawable.ic_clock, "Data e hora", { "Fuso horário e relógio" }) { open(Settings.ACTION_DATE_SETTINGS) },
+            Tile(R.drawable.ic_apps, "Apps", { "Gerenciar apps instalados" }) {
+                open(Settings.ACTION_APPLICATION_SETTINGS)
+            },
+            Tile(R.drawable.ic_storage, "Armazenamento", { storageSummary() }) {
+                open(Settings.ACTION_INTERNAL_STORAGE_SETTINGS)
+            },
+            Tile(R.drawable.ic_code, "Desenvolvedor", { "Animações e processos em segundo plano" }) {
+                SystemScreens.openDeveloperOptions(this)
+            },
+            Tile(R.drawable.ic_info, "Sobre", {
+                "${Build.MODEL} · Android ${Build.VERSION.RELEASE} · HY320 Home v${BuildConfig.VERSION_CODE}"
+            }) { open(Settings.ACTION_DEVICE_INFO_SETTINGS) },
+            Tile(R.drawable.ic_settings, "Todas as configurações", { "Menu completo do Android" }) {
+                SystemScreens.openTvSettings(this)
+            },
+        )
+
+        val grid = findViewById<GridLayout>(R.id.settingsGrid)
+        val density = resources.displayMetrics.density
+        val margin = (8 * density).toInt()
+        val columns = grid.columnCount
+        val available = resources.displayMetrics.widthPixels - (96 * density).toInt()
+        val tileWidth = available / columns - margin * 2
+        val inflater = LayoutInflater.from(this)
+
+        list.forEachIndexed { index, tile ->
+            val view = inflater.inflate(R.layout.item_setting, grid, false)
+            view.findViewById<ImageView>(R.id.setIcon).setImageResource(tile.icon)
+            view.findViewById<TextView>(R.id.setTitle).text = tile.title
+            view.findViewById<TextView>(R.id.setSub).text = tile.sub()
+            view.setOnClickListener { tile.action() }
+            FocusAnim.attach(view, 1.07f)
+            val params = GridLayout.LayoutParams().apply {
+                width = tileWidth
+                height = (150 * density).toInt()
+                setMargins(margin, margin, margin, margin)
+            }
+            grid.addView(view, params)
+            tiles += tile to view
+            if (index == 0) view.post { view.requestFocus() }
+        }
+    }
+
+    private fun open(action: String) = SystemScreens.openSetting(this, action)
+
+    private fun openGuardSetup() {
+        if (HomeGuardService.isEnabled(this)) {
+            Actions.toast(this, "O guardião já está ativo")
+            return
+        }
+        Actions.toast(this, "Em Acessibilidade, abra \"HY320 Home: guardião da tela inicial\" e ative")
+        open(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+    }
+
+    /** Usa o app de imagem/keystone do fabricante, se existir. */
+    private fun openPicture() {
+        val pictureApp = AppRepository(this).loadApps().firstOrNull {
+            PICTURE.containsMatchIn(it.label) || PICTURE.containsMatchIn(it.packageName)
+        }
+        if (pictureApp != null) Actions.launch(this, pictureApp, null) else open(Settings.ACTION_DISPLAY_SETTINGS)
+    }
+
+    private fun wifiSummary(): String {
+        val cm = getSystemService(ConnectivityManager::class.java)
+        val network = cm.activeNetwork ?: return "Desconectado: toque para conectar"
+        val ip = cm.getLinkProperties(network)?.linkAddresses
+            ?.map { it.address }
+            ?.firstOrNull { it is Inet4Address }
+            ?.hostAddress
+        return if (ip != null) "Conectado · IP $ip" else "Conectado"
+    }
+
+    private fun storageSummary(): String {
+        val stat = StatFs(Environment.getDataDirectory().path)
+        val gb = 1024.0 * 1024 * 1024
+        return String.format(ptBr, "%.1f GB livres de %.1f GB", stat.availableBytes / gb, stat.totalBytes / gb)
+    }
+
+    private companion object {
+        val PICTURE = Regex("keystone|trapez|imagem|picture", RegexOption.IGNORE_CASE)
+    }
+}

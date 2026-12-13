@@ -7,17 +7,24 @@ import android.widget.ImageView
 import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
 
+/** Um item da grade: um app, ou o atalho para os apps ocultos. */
+sealed class GridItem {
+    data class App(val entry: AppEntry) : GridItem()
+    data class Hidden(val count: Int) : GridItem()
+}
+
 class AppsAdapter(
-    private val onClick: (AppEntry, View) -> Unit,
+    private val onClick: (GridItem, View) -> Unit,
+    private val onLongClick: (GridItem, View) -> Unit = { _, _ -> },
 ) : RecyclerView.Adapter<AppsAdapter.Holder>() {
 
-    private var items: List<AppEntry> = emptyList()
+    private var items: List<GridItem> = emptyList()
 
     init {
         setHasStableIds(true)
     }
 
-    fun submit(list: List<AppEntry>) {
+    fun submit(list: List<GridItem>) {
         items = list
         notifyDataSetChanged()
     }
@@ -34,16 +41,31 @@ class AppsAdapter(
     }
 
     override fun onBindViewHolder(holder: Holder, position: Int) {
-        val app = items[position]
-        holder.icon.setImageDrawable(app.image)
-        holder.label.text = app.label
-        holder.itemView.setOnClickListener { onClick(app, it) }
+        val item = items[position]
+        when (item) {
+            is GridItem.App -> {
+                holder.icon.setImageDrawable(item.entry.image)
+                holder.label.text = item.entry.label
+            }
+            is GridItem.Hidden -> {
+                holder.icon.setImageResource(R.drawable.ic_hidden)
+                holder.label.text = "Apps ocultos (${item.count})"
+            }
+        }
+        holder.itemView.setOnClickListener { onClick(item, it) }
+        holder.itemView.setOnLongClickListener {
+            onLongClick(item, it)
+            true
+        }
         FocusAnim.snap(holder.itemView, SCALE)
     }
 
     override fun getItemCount(): Int = items.size
 
-    override fun getItemId(position: Int): Long = items[position].packageName.hashCode().toLong()
+    override fun getItemId(position: Int): Long = when (val item = items[position]) {
+        is GridItem.App -> item.entry.packageName.hashCode().toLong()
+        is GridItem.Hidden -> -1L
+    }
 
     private companion object {
         const val SCALE = 1.12f

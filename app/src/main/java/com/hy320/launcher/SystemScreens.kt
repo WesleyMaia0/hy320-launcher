@@ -1,5 +1,6 @@
 package com.hy320.launcher
 
+import android.app.Activity
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -24,6 +25,11 @@ object SystemScreens {
         )
     }
 
+    /** Abre uma tela específica do sistema; se não existir, abre as configurações completas. */
+    fun openSetting(context: Context, action: String) {
+        open(context, Intent(action), Intent().setComponent(tvSettings), Intent(Settings.ACTION_SETTINGS))
+    }
+
     fun openAppDetails(context: Context, packageName: String) {
         open(
             context,
@@ -35,8 +41,11 @@ object SystemScreens {
 
     private fun open(context: Context, vararg intents: Intent) {
         for (intent in intents) {
+            // Aberto a partir de uma tela nossa, fica na mesma tarefa:
+            // o Voltar retorna para a HY320 Home, e não para a tela do fabricante.
+            if (context !is Activity) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             try {
-                context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                context.startActivity(intent)
                 return
             } catch (e: Exception) {
                 continue

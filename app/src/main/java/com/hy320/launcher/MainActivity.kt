@@ -1,63 +1,37 @@
 package com.hy320.launcher
 
 import android.app.Activity
-import android.app.ActivityOptions
-import android.app.SearchManager
-import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.text.Editable
-import android.text.TextWatcher
+import android.view.KeyEvent
 import android.view.View
-import android.view.inputmethod.EditorInfo
-import android.view.inputmethod.InputMethodManager
 import android.view.animation.DecelerateInterpolator
-import android.widget.EditText
-import android.widget.ImageView
 import android.widget.TextView
-import android.widget.Toast
 import androidx.recyclerview.widget.GridLayoutManager
+import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import java.net.URLEncoder
-import java.text.Normalizer
 import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
 
-    /** Um cartão de destaque e os pacotes que podem atendê-lo (versão TV primeiro). */
-    private class Featured(
-        val card: View,
-        val title: String,
-        val packages: List<String>,
-        var app: AppEntry? = null,
-    )
-
     private lateinit var repo: AppRepository
     private lateinit var updater: Updater
-    private lateinit var adapter: AppsAdapter
-    private lateinit var status: TextView
-    private lateinit var hdmiCard: View
-    private lateinit var featured: List<Featured>
+    private lateinit var featuredAdapter: FeaturedAdapter
+    private lateinit var gridAdapter: AppsAdapter
+    private lateinit var featuredList: RecyclerView
+    private lateinit var statusPill: TextView
     private lateinit var makeDefaultButton: View
+
+    private var apps: List<AppEntry> = emptyList()
     private var askedThisSession = false
     private var resumed = false
     private var pendingRelease: Updater.Release? = null
-    private lateinit var search: EditText
-    private lateinit var gridTitle: TextView
-    private lateinit var grid: RecyclerView
-    private lateinit var searchActions: View
-    private var gridApps: List<AppEntry> = emptyList()
-    private var results: List<AppEntry> = emptyList()
-    private var query = ""
 
-    private var apps: List<AppEntry> = emptyList()
     private val io = Executors.newSingleThreadExecutor()
     private val handler = Handler(Looper.getMainLooper())
     private val versionText = "v${BuildConfig.VERSION_CODE}"
@@ -69,7 +43,10 @@ class MainActivity : Activity() {
         }
     }
 
-    private val resetStatus = Runnable { status.text = versionText }
+    private val hideStatus = Runnable {
+        statusPill.animate().alpha(0f).translationY(-16f * resources.displayMetrics.density)
+            .setDuration(260L).withEndAction { statusPill.visibility = View.INVISIBLE }.start()
+    }
 
     private val packageReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) = reloadApps()
@@ -80,8 +57,8 @@ class MainActivity : Activity() {
         setContentView(R.layout.activity_main)
 
         repo = AppRepository(this)
-        status = findViewById(R.id.status)
-        status.text = versionText
+        statusPill = findViewById(R.id.statusPill)
+        findViewById<TextView>(R.id.versionLabel).text = versionText
         updater = Updater(this, ::showStatus, ::onUpdateAvailable)
 
         setupFeatured()
@@ -96,7 +73,6 @@ class MainActivity : Activity() {
         })
 
         reloadApps()
-        hdmiCard.requestFocus()
         playIntro()
         announceUpdate()
         // Primeira verificação depois que o projetor terminou de ligar.
@@ -110,179 +86,227 @@ class MainActivity : Activity() {
         super.onDestroy()
     }
 
-    /** A tela inicial não fecha com o Voltar; se houver pesquisa, ele limpa a pesquisa. */
+    /** A tela inicial não fecha com o botão Voltar. */
     @Deprecated("Tela inicial ignora o Voltar")
-    override fun onBackPressed() {
-        if (query.isNotEmpty()) {
-            search.setText("")
-            hdmiCard.requestFocus()
+    override fun onBackPressed() = Unit
+
+    /** Botão Menu do controle (se houver) abre o mesmo menu do "segurar OK". */
+    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
+        if (keyCode == KeyEvent.KEYCODE_MENU) {
+            currentFocus?.performLongClick()
+            return true
         }
+        return super.onKeyUp(keyCode, event)
     }
 
     // ---------- Montagem da tela ----------
 
     private fun setupFeatured() {
-        hdmiCard = findViewById(R.id.cardHdmi)
-        bindCard(hdmiCard, getString(R.string.hdmi), getDrawable(R.drawable.ic_hdmi), "")
-        hdmiCard.setOnClickListener { openHdmi(it) }
-        FocusAnim.attach(hdmiCard, FEATURED_SCALE)
-
-        featured = listOf(
-            Featured(
-                findViewById(R.id.cardYoutube), getString(R.string.youtube),
-                listOf("com.google.android.youtube.tv", "com.google.android.youtube", "com.liskovsoft.smarttubetv.beta"),
-            ),
-            Featured(
-                findViewById(R.id.cardNetflix), getString(R.string.netflix),
-                listOf("com.netflix.ninja", "com.netflix.mediaclient"),
-            ),
-        )
-        for (item in featured) {
-            bindCard(item.card, item.title, null, "")
-            item.card.setOnClickListener { view ->
-                val app = item.app
-                if (app != null) launch(app, view) else openStore(item.title, item.packages.first())
-            }
-            FocusAnim.attach(item.card, FEATURED_SCALE)
-        }
-    }
-
-    private fun bindCard(card: View, title: String, image: android.graphics.drawable.Drawable?, sub: String) {
-        card.findViewById<TextView>(R.id.featTitle).text = title
-        card.findViewById<TextView>(R.id.featSub).text = sub
-        card.findViewById<ImageView>(R.id.featIcon).setImageDrawable(image)
+        featuredList = findViewById(R.id.featuredList)
+        featuredAdapter = FeaturedAdapter(::openFeatured, ::showFeaturedMenu)
+        featuredList.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
+        featuredList.adapter = featuredAdapter
+        featuredList.itemAnimator = null
     }
 
     private fun setupGrid() {
-        grid = findViewById(R.id.appsGrid)
-        gridTitle = findViewById(R.id.gridTitle)
-        adapter = AppsAdapter { app, view -> launch(app, view) }
+        val grid = findViewById<RecyclerView>(R.id.appsGrid)
+        gridAdapter = AppsAdapter(::openGridItem, ::showGridMenu)
         grid.layoutManager = GridLayoutManager(this, GRID_COLUMNS)
-        grid.adapter = adapter
-        grid.itemAnimator = null // evita "piscar" quando a lista de apps muda
+        grid.adapter = gridAdapter
+        grid.itemAnimator = null
     }
 
     private fun setupTopBar() {
+        val search = findViewById<View>(R.id.searchButton)
+        val optimize = findViewById<View>(R.id.btnOptimize)
         val update = findViewById<View>(R.id.btnUpdate)
         val settings = findViewById<View>(R.id.btnSettings)
-        val optimize = findViewById<View>(R.id.btnOptimize)
         makeDefaultButton = findViewById(R.id.btnMakeDefault)
-        update.setOnClickListener { updater.check(manual = true) }
-        settings.setOnClickListener { SystemScreens.openTvSettings(this) }
+
+        search.setOnClickListener {
+            startActivity(Intent(this, SearchActivity::class.java))
+            @Suppress("DEPRECATION")
+            overridePendingTransition(R.anim.fade_in, R.anim.stay)
+        }
         optimize.setOnClickListener { startActivity(Intent(this, OptimizeActivity::class.java)) }
+        update.setOnClickListener { updater.check(manual = true) }
+        settings.setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
         makeDefaultButton.setOnClickListener { askToBeDefault() }
+
+        FocusAnim.attach(search, 1.03f)
+        FocusAnim.attach(optimize, 1.15f)
         FocusAnim.attach(update, 1.15f)
         FocusAnim.attach(settings, 1.15f)
-        FocusAnim.attach(optimize, 1.15f)
         FocusAnim.attach(makeDefaultButton, 1.1f)
-        setupSearch()
     }
 
-    // ---------- Pesquisa ----------
-
-    private fun setupSearch() {
-        search = findViewById(R.id.search)
-        searchActions = findViewById(R.id.searchActions)
-        search.addTextChangedListener(object : TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
-            override fun afterTextChanged(s: Editable?) {
-                query = s?.toString()?.trim().orEmpty()
-                applyFilter()
-            }
-        })
-        search.setOnEditorActionListener { _, actionId, _ ->
-            if (actionId != EditorInfo.IME_ACTION_SEARCH && actionId != EditorInfo.IME_ACTION_DONE) {
-                return@setOnEditorActionListener false
-            }
-            hideKeyboard()
-            when {
-                query.isEmpty() -> Unit
-                results.size == 1 -> launch(results[0], search)
-                results.isNotEmpty() -> grid.post { grid.getChildAt(0)?.requestFocus() }
-                else -> findViewById<View>(R.id.searchYoutube).requestFocus()
-            }
-            true
+    /** Entrada suave: cada bloco sobe e aparece em sequência. */
+    private fun playIntro() {
+        val offset = 36f * resources.displayMetrics.density
+        val views = listOf<View>(
+            findViewById(R.id.topBar), featuredList,
+            findViewById(R.id.gridTitle), findViewById(R.id.appsGrid),
+        )
+        views.forEachIndexed { i, v ->
+            v.alpha = 0f
+            v.translationY = offset
+            v.animate()
+                .alpha(1f).translationY(0f)
+                .setStartDelay(90L * i).setDuration(480L)
+                .setInterpolator(DecelerateInterpolator(2f))
+                .start()
         }
-
-        val youtube = findViewById<TextView>(R.id.searchYoutube)
-        val web = findViewById<TextView>(R.id.searchWeb)
-        val store = findViewById<TextView>(R.id.searchStore)
-        youtube.setOnClickListener { searchYoutube(query) }
-        web.setOnClickListener { searchWeb(query) }
-        store.setOnClickListener { searchStore(query) }
-        listOf(youtube, web, store).forEach { FocusAnim.attach(it, 1.08f) }
     }
 
-    private fun normalize(text: String): String =
-        Normalizer.normalize(text, Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "").lowercase()
+    // ---------- Dados ----------
 
-    private fun applyFilter() {
-        if (query.isEmpty()) {
-            results = emptyList()
-            gridTitle.text = getString(R.string.meus_apps)
-            searchActions.visibility = View.GONE
-            adapter.submit(gridApps)
+    private fun reloadApps() {
+        if (io.isShutdown) return
+        io.execute {
+            val list = repo.loadApps()
+            handler.post {
+                val firstLoad = apps.isEmpty()
+                apps = list
+                refreshHome()
+                if (firstLoad) featuredList.post { featuredList.getChildAt(0)?.requestFocus() }
+            }
+        }
+    }
+
+    /** Monta destaques e grade a partir dos apps e das escolhas salvas. */
+    private fun refreshHome() {
+        val featured = resolveFeatured()
+        featuredAdapter.submit(featured)
+
+        // Some da grade: o que já está nos destaques, o app de HDMI do fabricante e os ocultos.
+        val exclude = featured.mapNotNull { it.app?.packageName }.toMutableSet()
+        if (featured.any { it.key == KEY_HDMI }) {
+            HdmiLauncher.findVendorApp(apps)?.let { exclude += it.packageName }
+        }
+        val hidden = HomePrefs.hidden(this).filter { pkg -> apps.any { it.packageName == pkg } }
+        exclude += hidden
+
+        val items = apps.filterNot { it.packageName in exclude }.map<AppEntry, GridItem> { GridItem.App(it) }
+        gridAdapter.submit(if (hidden.isEmpty()) items else items + GridItem.Hidden(hidden.size))
+    }
+
+    private fun resolveFeatured(): List<FeaturedItem> = HomePrefs.pinned(this).mapNotNull { key ->
+        when (key) {
+            KEY_HDMI -> FeaturedItem(
+                KEY_HDMI, getString(R.string.hdmi), getDrawable(R.drawable.ic_hdmi),
+                HdmiLauncher.describe(this, apps), null,
+            )
+            KEY_YOUTUBE -> alias(key, getString(R.string.youtube), Actions.YOUTUBE_PACKAGES)
+            KEY_NETFLIX -> alias(key, getString(R.string.netflix), Actions.NETFLIX_PACKAGES)
+            else -> apps.firstOrNull { it.packageName == key }?.let { FeaturedItem(key, it.label, it.image, "", it) }
+        }
+    }
+
+    private fun alias(key: String, title: String, packages: List<String>): FeaturedItem {
+        val app = packages.firstNotNullOfOrNull { pkg -> apps.firstOrNull { it.packageName == pkg } }
+        return if (app != null) {
+            FeaturedItem(key, title, app.image, "", app)
+        } else {
+            FeaturedItem(key, title, getDrawable(R.drawable.ic_launcher), "Toque para instalar", null, packages.first())
+        }
+    }
+
+    // ---------- Abrir ----------
+
+    private fun openFeatured(item: FeaturedItem, view: View) {
+        val app = item.app
+        val store = item.storePackage
+        when {
+            item.key == KEY_HDMI -> {
+                val ok = HdmiLauncher.launch(this, apps) { Actions.launch(this, it, view) }
+                if (!ok) Actions.toast(this, "Entrada HDMI não encontrada neste aparelho")
+            }
+            app != null -> Actions.launch(this, app, view)
+            store != null -> Actions.openStore(this, item.title, store)
+        }
+    }
+
+    private fun openGridItem(item: GridItem, view: View) {
+        when (item) {
+            is GridItem.App -> Actions.launch(this, item.entry, view)
+            is GridItem.Hidden -> startActivity(Intent(this, HiddenAppsActivity::class.java))
+        }
+    }
+
+    // ---------- Menu "segurar OK" ----------
+
+    private fun showGridMenu(item: GridItem, view: View) {
+        if (item !is GridItem.App) return
+        val app = item.entry
+        AppMenu.show(this, app.label, app.image, listOf(
+            AppMenu.Option("Abrir") { Actions.launch(this, app, view) },
+            AppMenu.Option("Fixar nos destaques") { pin(app.packageName) },
+            AppMenu.Option("Ocultar da tela inicial") { hide(app.packageName) },
+            AppMenu.Option("Desinstalar") { Actions.uninstall(this, app) { hide(app.packageName) } },
+            AppMenu.Option("Informações do app") { SystemScreens.openAppDetails(this, app.packageName) },
+        ))
+    }
+
+    private fun showFeaturedMenu(item: FeaturedItem, view: View) {
+        val options = mutableListOf(
+            AppMenu.Option("Abrir") { openFeatured(item, view) },
+            AppMenu.Option("Mover para a esquerda") { move(item.key, -1) },
+            AppMenu.Option("Mover para a direita") { move(item.key, +1) },
+            AppMenu.Option("Remover dos destaques") { unpin(item.key) },
+        )
+        item.app?.let { app ->
+            options += AppMenu.Option("Desinstalar") {
+                Actions.uninstall(this, app) {
+                    unpin(item.key)
+                    hide(app.packageName)
+                }
+            }
+            options += AppMenu.Option("Informações do app") { SystemScreens.openAppDetails(this, app.packageName) }
+        }
+        AppMenu.show(this, item.title, item.image, options)
+    }
+
+    private fun pin(pkg: String) {
+        if (resolveFeatured().any { it.app?.packageName == pkg }) {
+            showStatus("Esse app já está nos destaques")
             return
         }
-        val q = normalize(query)
-        results = apps.filter { normalize(it.label).contains(q) || it.packageName.contains(q) }
-        gridTitle.text = if (results.isEmpty()) {
-            "Nenhum app com “$query”: pesquise fora dos apps"
-        } else {
-            "Apps encontrados: ${results.size}"
-        }
-        findViewById<TextView>(R.id.searchYoutube).text = "YouTube: “$query”"
-        findViewById<TextView>(R.id.searchWeb).text = "Web: “$query”"
-        findViewById<TextView>(R.id.searchStore).text = "Loja: “$query”"
-        searchActions.visibility = View.VISIBLE
-        adapter.submit(results)
+        val keys = HomePrefs.pinned(this)
+        keys += pkg
+        HomePrefs.setPinned(this, keys)
+        refreshHome()
+        showStatus("Fixado nos destaques ✓")
+        featuredList.post { featuredList.smoothScrollToPosition(keys.size - 1) }
     }
 
-    private fun hideKeyboard() {
-        getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(search.windowToken, 0)
+    private fun unpin(key: String) {
+        val keys = HomePrefs.pinned(this)
+        keys.remove(key)
+        HomePrefs.setPinned(this, keys)
+        refreshHome()
+        showStatus("Removido dos destaques")
+        featuredList.post { featuredList.getChildAt(0)?.requestFocus() }
     }
 
-    private fun encoded(text: String) = URLEncoder.encode(text, "UTF-8")
-
-    private fun searchYoutube(text: String) {
-        val pkg = featured[0].app?.packageName
-        val attempts = buildList {
-            if (pkg != null) {
-                add(Intent(Intent.ACTION_SEARCH).setPackage(pkg).putExtra(SearchManager.QUERY, text))
-                add(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/results?search_query=${encoded(text)}")).setPackage(pkg))
-            }
-            add(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/results?search_query=${encoded(text)}")))
-        }
-        if (!startFirst(attempts)) toast("Instale o YouTube para pesquisar vídeos")
+    private fun move(key: String, delta: Int) {
+        val keys = HomePrefs.pinned(this)
+        val from = keys.indexOf(key)
+        val to = from + delta
+        if (from < 0 || to !in keys.indices) return
+        keys.removeAt(from)
+        keys.add(to, key)
+        HomePrefs.setPinned(this, keys)
+        refreshHome()
+        featuredList.post { featuredList.findViewHolderForAdapterPosition(to)?.itemView?.requestFocus() }
     }
 
-    private fun searchWeb(text: String) {
-        val attempts = listOf(
-            Intent(Intent.ACTION_WEB_SEARCH).putExtra(SearchManager.QUERY, text),
-            Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/search?q=${encoded(text)}")),
-        )
-        if (!startFirst(attempts)) toast("Instale um navegador para pesquisar na web")
-    }
-
-    private fun searchStore(text: String) {
-        val attempts = listOf(Intent(Intent.ACTION_VIEW, Uri.parse("market://search?q=${encoded(text)}")))
-        if (!startFirst(attempts)) toast("Instale uma loja (Aurora Store) para buscar apps")
-    }
-
-    /** Tenta abrir cada intent na ordem; para no primeiro que funcionar. */
-    private fun startFirst(intents: List<Intent>): Boolean {
-        for (intent in intents) {
-            try {
-                startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                return true
-            } catch (e: ActivityNotFoundException) {
-                continue
-            } catch (e: SecurityException) {
-                continue
-            }
-        }
-        return false
+    private fun hide(pkg: String) {
+        val hidden = HomePrefs.hidden(this)
+        hidden += pkg
+        HomePrefs.setHidden(this, hidden)
+        refreshHome()
+        showStatus("Movido para Apps ocultos")
     }
 
     // ---------- Tela inicial padrão ----------
@@ -295,8 +319,11 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         resumed = true
-        // Atualização encontrada enquanto outro app estava aberto: mostra agora.
-        pendingRelease?.let { pendingRelease = null; onUpdateAvailable(it, manual = false) }
+        if (apps.isNotEmpty()) refreshHome() // pode ter mudado em "Apps ocultos"
+        pendingRelease?.let {
+            pendingRelease = null
+            onUpdateAvailable(it, manual = false)
+        }
         // Ao voltar para a tela inicial, verifica se já passou meia hora desde a última consulta.
         if (updater.lastCheckAt != 0L &&
             System.currentTimeMillis() - updater.lastCheckAt > RECHECK_AFTER_MS
@@ -314,7 +341,7 @@ class MainActivity : Activity() {
 
     private fun askToBeDefault() {
         if (!DefaultHome.request(this)) {
-            toast("Este projetor não permite trocar a tela inicial por aqui")
+            showStatus("Este projetor não permite trocar a tela inicial por aqui")
         }
     }
 
@@ -324,83 +351,7 @@ class MainActivity : Activity() {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == DefaultHome.REQUEST_CODE && DefaultHome.isDefault(this)) {
             makeDefaultButton.visibility = View.GONE
-            hdmiCard.requestFocus()
-            toast("Pronto! HY320 Home agora é a tela inicial")
-        }
-    }
-
-    /** Entrada suave: cada bloco sobe e aparece em sequência. */
-    private fun playIntro() {
-        val offset = 36f * resources.displayMetrics.density
-        val views = listOf(
-            findViewById<View>(R.id.topBar),
-            hdmiCard, featured[0].card, featured[1].card,
-            findViewById(R.id.gridTitle), findViewById(R.id.appsGrid),
-        )
-        views.forEachIndexed { i, v ->
-            v.alpha = 0f
-            v.translationY = offset
-            v.animate()
-                .alpha(1f).translationY(0f)
-                .setStartDelay(80L * i).setDuration(480L)
-                .setInterpolator(DecelerateInterpolator(2f))
-                .start()
-        }
-    }
-
-    // ---------- Dados ----------
-
-    private fun reloadApps() {
-        if (io.isShutdown) return
-        io.execute {
-            val list = repo.loadApps()
-            handler.post {
-                apps = list
-                val featuredPackages = mutableSetOf<String>()
-                for (item in featured) {
-                    item.app = item.packages.firstNotNullOfOrNull { pkg -> list.firstOrNull { it.packageName == pkg } }
-                    val app = item.app
-                    if (app != null) {
-                        featuredPackages += app.packageName
-                        bindCard(item.card, item.title, app.image, "")
-                    } else {
-                        bindCard(item.card, item.title, getDrawable(R.drawable.ic_launcher), "Toque para instalar")
-                    }
-                }
-                hdmiCard.findViewById<TextView>(R.id.featSub).text = HdmiLauncher.describe(this, list)
-                gridApps = list.filterNot { it.packageName in featuredPackages }
-                applyFilter()
-            }
-        }
-    }
-
-    // ---------- Ações ----------
-
-    private fun launch(app: AppEntry, source: View) {
-        val intent = Intent(Intent.ACTION_MAIN)
-            .setComponent(app.component)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
-        // O app "nasce" do cartão escolhido.
-        val options = ActivityOptions.makeScaleUpAnimation(source, 0, 0, source.width, source.height)
-        try {
-            startActivity(intent, options.toBundle())
-        } catch (e: Exception) {
-            toast("Não foi possível abrir ${app.label}")
-        }
-    }
-
-    private fun openHdmi(source: View) {
-        val ok = HdmiLauncher.launch(this, apps) { launch(it, source) }
-        if (!ok) toast("Entrada HDMI não encontrada neste aparelho")
-    }
-
-    private fun openStore(title: String, pkg: String) {
-        val intent = Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$pkg"))
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        try {
-            startActivity(intent)
-        } catch (e: ActivityNotFoundException) {
-            toast("Instale uma loja (Aurora Store) para baixar o $title")
+            showStatus("Pronto! HY320 Home agora é a tela inicial")
         }
     }
 
@@ -424,28 +375,33 @@ class MainActivity : Activity() {
         val prefs = getSharedPreferences("hy320", MODE_PRIVATE)
         val previous = prefs.getInt("lastVersion", 0)
         if (previous != 0 && previous < BuildConfig.VERSION_CODE) {
-            handler.postDelayed({
-                showStatus("Atualizado: v$previous → $versionText ✓")
-                Toast.makeText(this, "HY320 Home atualizada para $versionText", Toast.LENGTH_LONG).show()
-            }, 1_000L)
+            handler.postDelayed({ showStatus("Atualizado: v$previous → $versionText ✓") }, 1_000L)
         }
         prefs.edit().putInt("lastVersion", BuildConfig.VERSION_CODE).apply()
     }
 
+    /** Aviso que desliza por cima da tela e some sozinho (não mexe na barra de cima). */
     private fun showStatus(message: String) {
-        status.text = message
-        handler.removeCallbacks(resetStatus)
-        handler.postDelayed(resetStatus, STATUS_TIMEOUT_MS)
+        handler.removeCallbacks(hideStatus)
+        statusPill.text = message
+        if (statusPill.visibility != View.VISIBLE) {
+            statusPill.translationY = -16f * resources.displayMetrics.density
+            statusPill.alpha = 0f
+            statusPill.visibility = View.VISIBLE
+        }
+        statusPill.animate().alpha(1f).translationY(0f)
+            .setDuration(300L).setInterpolator(DecelerateInterpolator(2f)).start()
+        handler.postDelayed(hideStatus, STATUS_TIMEOUT_MS)
     }
 
-    private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
-
     private companion object {
+        const val KEY_HDMI = "hdmi"
+        const val KEY_YOUTUBE = "youtube"
+        const val KEY_NETFLIX = "netflix"
         const val GRID_COLUMNS = 6
-        const val FEATURED_SCALE = 1.06f
         const val FIRST_CHECK_DELAY_MS = 20_000L
         const val UPDATE_INTERVAL_MS = 6 * 60 * 60 * 1000L
-        const val STATUS_TIMEOUT_MS = 8_000L
         const val RECHECK_AFTER_MS = 30 * 60 * 1000L
+        const val STATUS_TIMEOUT_MS = 5_000L
     }
 }

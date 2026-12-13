@@ -1,193 +1,168 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/root"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:clipChildren="false"
-    android:clipToPadding="false"
-    android:orientation="vertical"
-    android:paddingStart="48dp"
-    android:paddingTop="28dp"
-    android:paddingEnd="48dp"
-    android:paddingBottom="8dp">
+    android:clipChildren="false">
 
-    <!-- Barra superior: relógio, data, status e botões -->
     <LinearLayout
-        android:id="@+id/topBar"
+        android:id="@+id/root"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:clipChildren="false"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
-
-        <LinearLayout
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:orientation="vertical">
-
-            <TextClock
-                android:id="@+id/clock"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:format12Hour="HH:mm"
-                android:format24Hour="HH:mm"
-                android:textColor="@color/branco"
-                android:textSize="44sp"
-                android:textStyle="bold" />
-
-            <TextClock
-                android:id="@+id/date"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:format12Hour="EEEE, d 'de' MMMM"
-                android:format24Hour="EEEE, d 'de' MMMM"
-                android:textColor="@color/branco_70"
-                android:textSize="16sp" />
-        </LinearLayout>
-
-        <!-- Barra de pesquisa: apps, YouTube, web e loja -->
-        <EditText
-            android:id="@+id/search"
-            android:layout_width="0dp"
-            android:layout_height="52dp"
-            android:layout_marginStart="40dp"
-            android:layout_marginEnd="24dp"
-            android:layout_weight="1"
-            android:background="@drawable/search_bg"
-            android:drawableStart="@drawable/ic_search"
-            android:drawablePadding="12dp"
-            android:hint="@string/pesquisar"
-            android:imeOptions="actionSearch|flagNoExtractUi"
-            android:importantForAutofill="no"
-            android:inputType="text"
-            android:maxLines="1"
-            android:paddingStart="20dp"
-            android:paddingEnd="20dp"
-            android:textColor="@color/branco"
-            android:textColorHint="@color/branco_70"
-            android:textSize="16sp" />
-
-        <TextView
-            android:id="@+id/status"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginEnd="16dp"
-            android:textColor="@color/branco_70"
-            android:textSize="13sp" />
-
-        <TextView
-            android:id="@+id/btnMakeDefault"
-            android:layout_width="wrap_content"
-            android:layout_height="52dp"
-            android:layout_marginEnd="14dp"
-            android:background="@drawable/btn_pill_bg"
-            android:clickable="true"
-            android:focusable="true"
-            android:gravity="center"
-            android:paddingStart="22dp"
-            android:paddingEnd="22dp"
-            android:text="@string/tornar_padrao"
-            android:textColor="@color/branco"
-            android:textSize="15sp"
-            android:textStyle="bold"
-            android:visibility="gone" />
-
-        <ImageButton
-            android:id="@+id/btnOptimize"
-            style="@style/TopButton"
-            android:layout_marginEnd="14dp"
-            android:contentDescription="@string/otimizar"
-            android:src="@drawable/ic_speed" />
-
-        <ImageButton
-            android:id="@+id/btnUpdate"
-            style="@style/TopButton"
-            android:contentDescription="@string/atualizar"
-            android:src="@drawable/ic_update" />
-
-        <ImageButton
-            android:id="@+id/btnSettings"
-            style="@style/TopButton"
-            android:layout_marginStart="14dp"
-            android:contentDescription="@string/configuracoes"
-            android:src="@drawable/ic_settings" />
-    </LinearLayout>
-
-    <!-- Destaques: HDMI, YouTube, Netflix -->
-    <LinearLayout
-        android:id="@+id/featuredRow"
-        android:layout_width="match_parent"
-        android:layout_height="190dp"
-        android:layout_marginTop="24dp"
-        android:clipChildren="false"
-        android:orientation="horizontal">
-
-        <include
-            android:id="@+id/cardHdmi"
-            layout="@layout/card_featured"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_marginEnd="24dp"
-            android:layout_weight="1" />
-
-        <include
-            android:id="@+id/cardYoutube"
-            layout="@layout/card_featured"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_marginEnd="24dp"
-            android:layout_weight="1" />
-
-        <include
-            android:id="@+id/cardNetflix"
-            layout="@layout/card_featured"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_weight="1" />
-    </LinearLayout>
-
-    <TextView
-        android:id="@+id/gridTitle"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="26dp"
-        android:text="@string/meus_apps"
-        android:textColor="@color/branco"
-        android:textSize="18sp"
-        android:textStyle="bold" />
-
-    <!-- Aparece durante a pesquisa: buscar o termo fora dos apps -->
-    <LinearLayout
-        android:id="@+id/searchActions"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
-        android:clipChildren="false"
-        android:orientation="horizontal"
-        android:visibility="gone">
-
-        <TextView
-            android:id="@+id/searchYoutube"
-            style="@style/SearchAction" />
-
-        <TextView
-            android:id="@+id/searchWeb"
-            style="@style/SearchAction" />
-
-        <TextView
-            android:id="@+id/searchStore"
-            style="@style/SearchAction" />
-    </LinearLayout>
-
-    <androidx.recyclerview.widget.RecyclerView
-        android:id="@+id/appsGrid"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_marginStart="-8dp"
-        android:layout_marginEnd="-8dp"
-        android:layout_weight="1"
+        android:layout_height="match_parent"
         android:clipChildren="false"
         android:clipToPadding="false"
-        android:paddingTop="6dp"
-        android:paddingBottom="24dp" />
-</LinearLayout>
+        android:orientation="vertical"
+        android:paddingStart="48dp"
+        android:paddingTop="28dp"
+        android:paddingEnd="48dp"
+        android:paddingBottom="8dp">
+
+        <!-- Barra superior: relógio, pesquisa e botões (larguras fixas: nada "pula") -->
+        <LinearLayout
+            android:id="@+id/topBar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:clipChildren="false"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <TextClock
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:format12Hour="HH:mm"
+                    android:format24Hour="HH:mm"
+                    android:textColor="@color/branco"
+                    android:textSize="44sp"
+                    android:textStyle="bold" />
+
+                <TextClock
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:format12Hour="EEEE, d 'de' MMMM"
+                    android:format24Hour="EEEE, d 'de' MMMM"
+                    android:textColor="@color/branco_70"
+                    android:textSize="16sp" />
+            </LinearLayout>
+
+            <!-- Parece uma barra de pesquisa; ao clicar abre a tela de pesquisa -->
+            <TextView
+                android:id="@+id/searchButton"
+                android:layout_width="0dp"
+                android:layout_height="52dp"
+                android:layout_marginStart="40dp"
+                android:layout_marginEnd="24dp"
+                android:layout_weight="1"
+                android:background="@drawable/search_bg"
+                android:clickable="true"
+                android:drawableStart="@drawable/ic_search"
+                android:drawablePadding="12dp"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:paddingStart="20dp"
+                android:paddingEnd="20dp"
+                android:text="@string/pesquisar"
+                android:textColor="@color/branco_70"
+                android:textSize="16sp" />
+
+            <TextView
+                android:id="@+id/btnMakeDefault"
+                android:layout_width="wrap_content"
+                android:layout_height="52dp"
+                android:layout_marginEnd="14dp"
+                android:background="@drawable/btn_pill_bg"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center"
+                android:paddingStart="22dp"
+                android:paddingEnd="22dp"
+                android:text="@string/tornar_padrao"
+                android:textColor="@color/branco"
+                android:textSize="15sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/versionLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="14dp"
+                android:textColor="@color/branco_70"
+                android:textSize="13sp" />
+
+            <ImageButton
+                android:id="@+id/btnOptimize"
+                style="@style/TopButton"
+                android:layout_marginEnd="14dp"
+                android:contentDescription="@string/otimizar"
+                android:src="@drawable/ic_speed" />
+
+            <ImageButton
+                android:id="@+id/btnUpdate"
+                style="@style/TopButton"
+                android:contentDescription="@string/atualizar"
+                android:src="@drawable/ic_update" />
+
+            <ImageButton
+                android:id="@+id/btnSettings"
+                style="@style/TopButton"
+                android:layout_marginStart="14dp"
+                android:contentDescription="@string/configuracoes"
+                android:src="@drawable/ic_settings" />
+        </LinearLayout>
+
+        <!-- Destaques (fixados pela pessoa; segure OK para personalizar) -->
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/featuredList"
+            android:layout_width="match_parent"
+            android:layout_height="190dp"
+            android:layout_marginTop="24dp"
+            android:clipChildren="false"
+            android:clipToPadding="false"
+            android:overScrollMode="never" />
+
+        <TextView
+            android:id="@+id/gridTitle"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="26dp"
+            android:text="@string/meus_apps"
+            android:textColor="@color/branco"
+            android:textSize="18sp"
+            android:textStyle="bold" />
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/appsGrid"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_marginStart="-8dp"
+            android:layout_marginEnd="-8dp"
+            android:layout_weight="1"
+            android:clipChildren="false"
+            android:clipToPadding="false"
+            android:paddingTop="6dp"
+            android:paddingBottom="24dp" />
+    </LinearLayout>
+
+    <!-- Avisos (atualização etc.): aparecem deslizando, por cima, sem mexer na barra -->
+    <TextView
+        android:id="@+id/statusPill"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|end"
+        android:layout_marginTop="96dp"
+        android:layout_marginEnd="48dp"
+        android:alpha="0"
+        android:background="@drawable/version_pill_bg"
+        android:elevation="12dp"
+        android:paddingStart="20dp"
+        android:paddingTop="10dp"
+        android:paddingEnd="20dp"
+        android:paddingBottom="10dp"
+        android:textColor="@color/branco"
+        android:textSize="15sp"
+        android:visibility="invisible" />
+</FrameLayout>
