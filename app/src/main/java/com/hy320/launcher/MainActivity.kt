@@ -417,7 +417,9 @@ class MainActivity : Activity() {
         val prefs = getSharedPreferences("hy320", MODE_PRIVATE)
         val previous = prefs.getInt("lastVersion", 0)
         if (previous != 0 && previous < BuildConfig.VERSION_CODE) {
-            handler.postDelayed({ showStatus("Atualizado: v$previous → $versionText ✓") }, 1_000L)
+            // Diz se a volta foi automática (pelo aviso do Android) ou se a pessoa abriu a mão.
+            val how = if (intent?.getBooleanExtra(EXTRA_JUST_UPDATED, false) == true) " · voltou sozinho" else ""
+            handler.postDelayed({ showStatus("Atualizado: v$previous → $versionText ✓$how") }, 1_000L)
         }
         prefs.edit().putInt("lastVersion", BuildConfig.VERSION_CODE).apply()
     }
