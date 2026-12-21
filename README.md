@@ -2,6 +2,8 @@
 
 Uma tela inicial leve para o projetor **HY320MINI** (Android 13, 2 GB de RAM), nas cores azul, roxo, preto e branco.
 
+📘 **Documentação completa** (o que já foi feito, dificuldades, como atualizar): [DOCUMENTACAO.md](DOCUMENTACAO.md)
+
 - **Destaques:** HDMI, YouTube e Netflix
 - **Todos os apps** em grade, com animações suaves de foco
 - **Atualização automática** pelo GitHub
