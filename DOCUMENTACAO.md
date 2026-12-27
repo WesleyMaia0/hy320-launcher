@@ -220,6 +220,22 @@ O site fica em `app/src/main/assets/web/index.html`.
   - aviso "App atualizado para a vN" com o que mudou.
 - **Voz pelo app Android (Bluetooth):** "Jarvis, assistir mais tarde", "pra baixo 3 vezes", "direita", "ok", "voltar". Essas frases mexem dentro do YouTube e da Netflix, porque vão como teclas pelo Bluetooth. Pelo site (iPhone e computador) isso não é possível: o Android não deixa.
 
+### Ajustes da v23
+- **Microfone do YouTube:** o YouTube da TV costuma ignorar o pedido de "pesquisar" e só abre a tela inicial. Por isso, o microfone do YouTube (no app e no site) agora **toca o primeiro vídeo** do que foi falado: ação `play_youtube`, que roda fora da thread principal porque busca o vídeo na internet.
+- **Assistir mais tarde:**
+  - por que falhava: o Bluetooth "cochila" parado, e o "apertar" e o "soltar" do OK chegavam juntos, virando um toque curto (= reproduzir);
+  - agora o app acorda a conexão antes, segura o OK por 2 s repetindo o "apertado" e solta duas vezes;
+  - o celular não consegue ver a tela do YouTube, então a confirmação é o aviso "Salvo em Assistir mais tarde" do próprio YouTube; o app diz "pedido enviado", e não "feito".
+- **Achar o projetor sem IP:**
+  - o app guarda o código do controle quando fala com o projetor;
+  - se o Wi-Fi não responder, usa a internet (Cloudflare) na hora e procura o projetor no Wi-Fi em segundo plano (`Net.call`, `Net.refreshLocal`);
+  - se nunca achou, pede o **código do controle** (8 letras), não mais o IP.
+- **Reconhecimento de voz:** espera 1,5 s de silêncio antes de encerrar a frase e dá preferência aos nomes dos apps do projetor e aos comandos (`EXTRA_BIASING_STRINGS`, Android 13+).
+- **Visual do app:**
+  - botões de baixo menores, e as setas diminuem sozinhas para caber em qualquer tela;
+  - Configurações num painel roxo que sobe de baixo, com seções (Assistente, Projetor, App);
+  - as outras janelas seguem o mesmo tema (`ControleDialog`).
+
 ### Controle sempre ligado, voz e reconhecimento (v22)
 - **Controle sempre ligado:**
   - o serviço do controle (`RemoteService`) agora volta sozinho ao ligar o projetor e depois de cada atualização (`PackageReplacedReceiver`);
@@ -269,6 +285,7 @@ O site fica em `app/src/main/assets/web/index.html`.
 | v20 | Código do controle vira botão: aperte OK e ele aparece grande no meio da tela |
 | v21 | Site e app repaginados (animações da Barra do Wesley), pesquisa, robô liga/desliga, microfone que envia sozinho, logos de volta, "Assistir mais tarde", mouse com sensibilidade e zoom, aviso de novidades |
 | v22 | Controle pela rede volta sozinho (ao ligar, depois de atualizar e vigia a cada 5 min), voz mais humana no estilo Jarvis, entende melhor o que foi falado, app do celular com plano B de atualização |
+| v23 | Microfone do YouTube toca o vídeo direto, "Assistir mais tarde" mais confiável, app acha o projetor sozinho (Wi-Fi ou internet, sem IP), reconhecimento de voz melhor, botões menores e configurações no visual do app |
 
 ---
 

@@ -101,8 +101,9 @@ class RemoteCommands(private val context: Context) {
         val web = "https://www.youtube.com/results?search_query=${URLEncoder.encode(q, "UTF-8")}"
         val attempts = buildList {
             if (pkg != null) {
-                add(Intent(Intent.ACTION_SEARCH).setPackage(pkg).putExtra(SearchManager.QUERY, q))
+                // O link de resultados primeiro: o YouTube da TV às vezes aceita a "pesquisa" e ignora.
                 add(Intent(Intent.ACTION_VIEW, Uri.parse(web)).setPackage(pkg))
+                add(Intent(Intent.ACTION_SEARCH).setPackage(pkg).putExtra(SearchManager.QUERY, q))
             }
             add(Intent(Intent.ACTION_VIEW, Uri.parse(web)))
         }

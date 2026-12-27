@@ -46,6 +46,7 @@ class MainActivity : Activity() {
     private lateinit var robotGlow: View
     private var robotPulse: android.animation.Animator? = null
     private var youtubeMode = false
+    private var watchLaterRunning = false
     private val prefs by lazy { getSharedPreferences("controle", Context.MODE_PRIVATE) }
     private lateinit var jarvis: Jarvis
     private var tts: TextToSpeech? = null
@@ -54,6 +55,16 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+        // As setas diminuem sozinhas para caber em telas menores (sem cortar).
+        val dpad = findViewById<View>(R.id.dpad)
+        (dpad.parent as View).addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
+            val size = 300 * resources.displayMetrics.density
+            val scale = minOf(1f, v.width / size, v.height / size)
+            if (dpad.scaleX != scale) {
+                dpad.scaleX = scale
+                dpad.scaleY = scale
+            }
+        }
         status = findViewById(R.id.status)
         typeField = findViewById(R.id.typeField)
 
@@ -240,7 +251,11 @@ class MainActivity : Activity() {
         }
         updateJarvisButton()
         // Usa o nome do assistente salvo no projetor (pode ter sido trocado pelo site).
-        if (Net.ready) Net.call("/api/info", null) { code, json -> if (code == 200) applyWake(json.optString("wake")) }
+        // Ao abrir: confirma o projetor (aprende o código do controle) ou procura sozinho no Wi-Fi.
+        if (Net.known) Net.call("/api/info", null) { code, json ->
+            if (code == 200) applyWake(json.optString("wake"))
+            loadVoiceHints()
+        } else Net.refreshLocal()
     }
 
     private val voiceEvents = object : Jarvis.Events {
@@ -396,11 +411,7 @@ class MainActivity : Activity() {
                     Net.token = null
                     withProjector { say(text, true) }
                 }
-                code == 0 && !retried -> {
-                    // O projetor pode ter mudado de IP: procura de novo e tenta mais uma vez.
-                    Net.base = null
-                    withProjector { say(text, true) }
-                }
+                code == 0 && !retried -> retryAfterSearch { say(text, true) }
                 else -> {
                     val ok = json.optBoolean("ok")
                     val message = json.optString("message").ifBlank { "O projetor não respondeu" }
@@ -413,21 +424,35 @@ class MainActivity : Activity() {
         }
     }
 
-    /** Garante que o celular achou o projetor no Wi-Fi e foi liberado (código na tela do projetor). */
+    /** O projetor não respondeu: procura de novo no Wi-Fi (sem perguntar nada) e tenta mais uma vez. */
+    private fun retryAfterSearch(again: () -> Unit) {
+        showAssistant(OrbView.Mode.WORKING, "Procurando o projetor…", "Só um instante")
+        Net.find { found ->
+            if (found != null) {
+                Net.base = found
+                again()
+            } else {
+                failAssistant("O projetor não respondeu. Confira se ele está ligado.")
+            }
+        }
+    }
+
+    /** Garante que o celular achou o projetor e foi liberado (código na tela do projetor). */
     private fun withProjector(then: () -> Unit) {
         if (Net.ready) {
             then()
             return
         }
-        if (Net.base == null) {
-            showAssistant(OrbView.Mode.WORKING, "Procurando o projetor…", "Testando o Wi-Fi da casa")
+        if (!Net.known) {
+            showAssistant(OrbView.Mode.WORKING, "Procurando o projetor…", "Só um instante")
             Net.find { found ->
                 if (found != null) {
                     Net.base = found
                     withProjector(then)
                 } else {
-                    failAssistant("Não achei o projetor. Ele está ligado, na v16 ou mais nova, e no mesmo Wi-Fi?")
-                    askAddress(then)
+                    // Não achou no Wi-Fi (celular no 4G, por exemplo): entra pelo código do controle.
+                    animateAssistant(false)
+                    askRoom(then)
                 }
             }
             return
@@ -435,13 +460,32 @@ class MainActivity : Activity() {
         val name = "${Build.MANUFACTURER.replaceFirstChar { it.uppercase() }} ${Build.MODEL}"
         Net.call("/api/pair/start", JSONObject().put("name", name)) { code, json ->
             if (code != 200) {
-                Net.base = null // talvez o IP tenha mudado: procura de novo na próxima
-                failAssistant(json.optString("message", "O projetor não respondeu"))
+                failAssistant(json.optString("message").ifBlank { "O projetor não respondeu. Confira se ele está ligado." })
                 return@call
             }
             showAssistant(OrbView.Mode.WORKING, "Liberar este celular", "Digite o código que apareceu no projetor")
             askCode(name, then)
         }
+    }
+
+    /** Código do controle: 8 letras/números (aperte OK no "código" no topo da tela do projetor). */
+    private fun askRoom(then: () -> Unit) {
+        val field = EditText(this).apply {
+            hint = "ABCD2345"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
+            textSize = 24f
+            gravity = android.view.Gravity.CENTER
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Código do controle")
+            .setMessage("Não achei o projetor no Wi-Fi. Digite o código do controle: na tela inicial do projetor, aperte OK em \"código\" (no topo).")
+            .setView(field)
+            .setPositiveButton("Conectar") { _, _ ->
+                Net.setRoom(field.text.toString())
+                if (Net.known) withProjector(then) else toast("O código tem 8 letras e números")
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
     }
 
     private fun askAddress(then: () -> Unit) {
@@ -537,46 +581,135 @@ class MainActivity : Activity() {
     // ---------- Engrenagem ----------
 
     private fun showSettings() {
-        val items = arrayOf(
-            "Nome do assistente: ${jarvis.name}",
-            "Projetor: ${Net.base?.removePrefix("http://") ?: "ainda não encontrado"}",
-            "Procurar o projetor de novo",
-            "Digitar o IP do projetor",
-            "Testar a conexão",
-            "Versão do app: v${BuildConfig.VERSION_CODE} · procurar atualização",
-            "Liberar este celular de novo",
-            "Parear o Bluetooth do projetor de novo",
-            "O que mudou nesta versão",
-            "Voz do assistente",
-            "Como o assistente te chama: ${title().ifEmpty { "(nada)" }}",
-            "Baixar a versão nova pelo navegador",
-        )
-        AlertDialog.Builder(this)
-            .setTitle("Configurações")
-            .setItems(items) { _, which ->
-                when (which) {
-                    0 -> renameAssistant()
-                    1, 4 -> testConnection()
-                    2 -> {
-                        Net.base = null
-                        withProjector { testConnection() }
-                    }
-                    3 -> askAddress { testConnection() }
-                    5 -> checkUpdate(manual = true)
-                    6 -> {
-                        Net.token = null
-                        withProjector { toast("Celular liberado ✓") }
-                    }
-                    7 -> pickDevice()
-                    8 -> showWhatsNew(force = true)
-                    9 -> pickVoice()
-                    10 -> askTitle()
-                    11 -> startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(
-                        "https://github.com/${BuildConfig.GITHUB_REPO}/releases/latest/download/HY320-Controle.apk")))
+        sheet("Configurações") { list, dialog ->
+            section(list, "Assistente")
+            row(list, dialog, "🤖", "Nome do assistente", jarvis.name) { renameAssistant() }
+            row(list, dialog, "🗣️", "Voz do assistente", "Escolher e ouvir as vozes") { pickVoice() }
+            row(list, dialog, "🎩", "Como ele te chama", title().ifEmpty { "Sem tratamento" }) { askTitle() }
+            section(list, "Projetor")
+            val where = Net.base?.removePrefix("http://")?.substringBefore(':')?.let { "Wi-Fi · $it" }
+                ?: if (Net.cloud != null) "Pela internet" else "Ainda não encontrado"
+            row(list, dialog, "📡", "Conexão", "$where · toque para testar") { testConnection() }
+            row(list, dialog, "🔍", "Procurar o projetor de novo", "No Wi-Fi da casa, sozinho") {
+                showAssistant(OrbView.Mode.WORKING, "Procurando o projetor…", "Só um instante")
+                Net.find { found ->
+                    if (found != null) Net.base = found
+                    testConnection()
                 }
             }
-            .setNegativeButton("Fechar", null)
-            .show()
+            row(list, dialog, "🔑", "Liberar este celular de novo", "Pede o código de 4 números") {
+                Net.token = null
+                withProjector { toast("Celular liberado ✓") }
+            }
+            row(list, dialog, "🎮", "Parear o Bluetooth de novo", Hid.host?.name ?: "Setas, OK e mouse") { pickDevice() }
+            row(list, dialog, "⌨️", "Digitar o código do controle", "Se o celular estiver fora do Wi-Fi") { askRoom { testConnection() } }
+            section(list, "App")
+            row(list, dialog, "⟳", "Versão do app: v${BuildConfig.VERSION_CODE}", "Procurar atualização agora") { checkUpdate(manual = true) }
+            row(list, dialog, "✨", "O que mudou nesta versão", "Novidades") { showWhatsNew(force = true) }
+            row(list, dialog, "⬇️", "Baixar a versão nova pelo navegador", "Se a atualização automática falhar") {
+                startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(
+                    "https://github.com/${BuildConfig.GITHUB_REPO}/releases/latest/download/HY320-Controle.apk")))
+            }
+        }
+    }
+
+    private fun px(v: Int) = (v * resources.displayMetrics.density).toInt()
+
+    /** Painel que sobe de baixo, no visual do app (roxo escuro, cantos arredondados). */
+    private fun sheet(title: String, build: (android.widget.LinearLayout, android.app.Dialog) -> Unit) {
+        val dialog = android.app.Dialog(this, R.style.Sheet)
+        val list = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(px(18), px(10), px(18), px(28))
+        }
+        list.addView(View(this).apply {
+            background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = px(3).toFloat()
+                setColor(0x40FFFFFF)
+            }
+        }, android.widget.LinearLayout.LayoutParams(px(44), px(5)).apply {
+            gravity = android.view.Gravity.CENTER_HORIZONTAL
+            bottomMargin = px(16)
+        })
+        list.addView(TextView(this).apply {
+            text = title
+            textSize = 22f
+            setTextColor(0xFFFFFFFF.toInt())
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            setPadding(px(4), 0, 0, px(4))
+        })
+        build(list, dialog)
+        val scroll = android.widget.ScrollView(this).apply {
+            background = getDrawable(R.drawable.sheet_bg)
+            isVerticalScrollBarEnabled = false
+            addView(list)
+        }
+        dialog.setContentView(scroll)
+        dialog.window?.apply {
+            setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
+            setGravity(android.view.Gravity.BOTTOM)
+        }
+        dialog.show()
+    }
+
+    private fun section(list: android.widget.LinearLayout, text: String) {
+        list.addView(TextView(this).apply {
+            this.text = text.uppercase()
+            textSize = 12f
+            letterSpacing = 0.1f
+            setTextColor(0xFFB9A6FF.toInt())
+            setPadding(px(6), px(18), 0, px(8))
+        })
+    }
+
+    private fun row(list: android.widget.LinearLayout, dialog: android.app.Dialog, icon: String, title: String, subtitle: String, action: () -> Unit) {
+        val row = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            setBackgroundResource(R.drawable.row_bg)
+            setPadding(px(12), px(12), px(14), px(12))
+            isClickable = true
+            isFocusable = true
+            setOnClickListener {
+                dialog.dismiss()
+                ui.postDelayed(action, 180)
+            }
+        }
+        row.addView(TextView(this).apply {
+            text = icon
+            textSize = 18f
+            gravity = android.view.Gravity.CENTER
+            setTextColor(0xFFFFFFFF.toInt())
+            background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.OVAL
+                colors = intArrayOf(0x559B4DFF, 0x553D6BFF)
+                gradientType = android.graphics.drawable.GradientDrawable.LINEAR_GRADIENT
+            }
+        }, android.widget.LinearLayout.LayoutParams(px(40), px(40)))
+        val texts = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(px(12), 0, px(8), 0)
+        }
+        texts.addView(TextView(this).apply {
+            text = title
+            textSize = 15.5f
+            setTextColor(0xFFFFFFFF.toInt())
+        })
+        texts.addView(TextView(this).apply {
+            text = subtitle
+            textSize = 12.5f
+            setTextColor(0x99FFFFFF.toInt())
+        })
+        row.addView(texts, android.widget.LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        row.addView(TextView(this).apply {
+            text = "›"
+            textSize = 22f
+            setTextColor(0x66FFFFFF.toInt())
+        })
+        springy(row)
+        list.addView(row, android.widget.LinearLayout.LayoutParams(
+            android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+        ).apply { bottomMargin = px(8) })
     }
 
     private fun renameAssistant() {
@@ -915,19 +1048,35 @@ class MainActivity : Activity() {
             failAssistant("Ligue o Bluetooth do controle (toque no texto do topo) para eu mexer dentro do YouTube")
             return
         }
-        showAssistant(OrbView.Mode.WORKING, "Fazendo…", "Salvando o vídeo em destaque em Assistir mais tarde")
-        val steps = listOf<Pair<Long, () -> Unit>>(
-            0L to { Hid.keyDown(Hid.KEY_ENTER) },   // segura o OK…
-            1500L to { Hid.keyUp() },                // …por 1,5 s: abre o menu do vídeo
-            2400L to { Hid.tap(Hid.KEY_DOWN) },      // desce para "Salvar em Assistir mais tarde"
-            2900L to { Hid.tap(Hid.KEY_ENTER) },     // confirma
-        )
+        if (watchLaterRunning) return
+        watchLaterRunning = true
+        showAssistant(OrbView.Mode.WORKING, "Fazendo…", "Abrindo o menu do vídeo em destaque")
+        /*
+         * Por que falhava às vezes: o Bluetooth "cochila" quando fica parado. A primeira tecla
+         * chegava atrasada, junto com o "soltar", e o YouTube entendia um toque curto (= reproduzir).
+         * Agora: acorda a conexão antes, segura o OK por 2 s repetindo o aviso de "apertado"
+         * (mantém o Bluetooth acordado) e solta duas vezes, para garantir.
+         */
+        val steps = mutableListOf<Pair<Long, () -> Unit>>()
+        steps += 0L to { Hid.keyUp(); Unit }                        // acorda o Bluetooth
+        steps += 250L to { Hid.keyUp(); Unit }
+        steps += 600L to { Hid.keyDown(Hid.KEY_ENTER); Unit }       // segura o OK…
+        for (t in 800L..2400L step 200L) steps += t to { Hid.keyDown(Hid.KEY_ENTER); Unit }
+        steps += 2600L to { Hid.keyUp(); Unit }                     // …e solta: abre o menu do vídeo
+        steps += 2700L to { Hid.keyUp(); Unit }
+        steps += 3800L to {                                   // desce até "Salvar em Assistir mais tarde"
+            showAssistant(OrbView.Mode.WORKING, "Fazendo…", "Escolhendo \"Salvar em Assistir mais tarde\"")
+            Hid.tap(Hid.KEY_DOWN)
+        }
+        steps += 4500L to { Hid.tap(Hid.KEY_ENTER) }          // confirma
         steps.forEach { (at, action) -> ui.postDelayed(action, at) }
         ui.postDelayed({
-            showAssistant(OrbView.Mode.DONE, "Concluído ✓", "Salvo em Assistir mais tarde")
-            hideLater()
-            if (ttsReady) speakReply("Salvo em assistir mais tarde", true)
-        }, 3200)
+            watchLaterRunning = false
+            // O celular não consegue ver a tela do YouTube; quem confirma é o aviso do próprio YouTube.
+            showAssistant(OrbView.Mode.DONE, "Pedido enviado", "Se aparecer \"Salvo em Assistir mais tarde\" na tela, deu certo")
+            hideLater(6000)
+            if (ttsReady) speakReply("Pedi para salvar em assistir mais tarde. Confira o aviso na tela.", true)
+        }, 4900)
     }
 
     private fun plain(text: String): String =
@@ -944,7 +1093,7 @@ class MainActivity : Activity() {
         listOf(name, "jarvis", "jarves", "jarbas", "javis").forEach { t = t.replace(Regex("\\b$it\\b"), " ") }
         t = t.replace(Regex("\\b(por favor|ai|pra mim|para mim)\\b"), " ").replace(Regex("\\s+"), " ").trim()
 
-        if (Regex("assistir (mais )?tarde|ver (mais )?tarde|ver depois|assistir depois").containsMatchIn(t)) {
+        if (Regex("mais tarde|mas tarde|ver depois|assistir depois|assisti depois|watch later|salv\\w* (o |esse |este )?video").containsMatchIn(t)) {
             watchLater()
             return true
         }
@@ -979,13 +1128,14 @@ class MainActivity : Activity() {
         return true
     }
 
-    /** Microfone do YouTube: o que você falar vira pesquisa no YouTube do projetor. */
+    /** Microfone do YouTube: fale o que quer ver e o primeiro vídeo já começa a tocar no projetor. */
     private fun searchYoutube(text: String, retried: Boolean = false) {
-        showAssistant(OrbView.Mode.WORKING, "Pesquisando no YouTube…", "“$text”")
-        Net.call("/api/cmd", JSONObject().put("action", "search_youtube").put("value", text)) { code, json ->
+        showAssistant(OrbView.Mode.WORKING, "Procurando no YouTube…", "“$text”")
+        // Toca o primeiro vídeo: o YouTube da TV obedece bem a "abrir vídeo" (a pesquisa ele costuma ignorar).
+        Net.call("/api/cmd", JSONObject().put("action", "play_youtube").put("value", text)) { code, json ->
             when {
                 code == 401 && !retried -> { Net.token = null; withProjector { searchYoutube(text, true) } }
-                code == 0 && !retried -> { Net.base = null; withProjector { searchYoutube(text, true) } }
+                code == 0 && !retried -> retryAfterSearch { searchYoutube(text, true) }
                 else -> {
                     val ok = json.optBoolean("ok")
                     val message = json.optString("message").ifBlank { "O projetor não respondeu" }
@@ -994,6 +1144,16 @@ class MainActivity : Activity() {
                     hideLater()
                 }
             }
+        }
+    }
+
+    /** Ensina ao reconhecimento de voz os nomes dos apps do projetor (entende melhor "abrir Spotify"). */
+    private fun loadVoiceHints() {
+        if (!Net.ready) return
+        Net.call("/api/apps", null) { code, json ->
+            if (code != 200) return@call
+            val arr = json.optJSONArray("apps") ?: return@call
+            jarvis.hints = (0 until arr.length()).map { arr.optJSONObject(it)?.optString("label").orEmpty() }.filter { it.isNotBlank() }
         }
     }
 

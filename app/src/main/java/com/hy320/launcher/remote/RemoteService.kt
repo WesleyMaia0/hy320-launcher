@@ -213,22 +213,28 @@ class RemoteService : Service() {
         }
     }
 
-    private fun run(action: String, value: String): RemoteCommands.Result = onMain {
+    private fun run(action: String, value: String): RemoteCommands.Result {
+        // Estes rodam fora da thread principal: setas e "tocar" (que busca o vídeo na internet).
         when (action) {
-            "home" -> commands.home()
-            "hdmi" -> commands.hdmi()
-            "youtube" -> commands.youtube()
-            "netflix" -> commands.netflix()
-            "open" -> commands.openPackage(value)
-            "search_youtube" -> commands.searchYoutube(value)
-            "search_netflix" -> commands.searchNetflix(value)
-            "settings" -> commands.settings()
-            "media" -> commands.media(value)
-            "volume" -> commands.volume(value)
-            "key" -> null // setas rodam fora da thread principal (abaixo)
-            else -> RemoteCommands.Result(false, "Comando desconhecido")
+            "key" -> return commands.key(value)
+            "play_youtube" -> return commands.playYoutube(value)
         }
-    } ?: commands.key(value)
+        return onMain {
+            when (action) {
+                "home" -> commands.home()
+                "hdmi" -> commands.hdmi()
+                "youtube" -> commands.youtube()
+                "netflix" -> commands.netflix()
+                "open" -> commands.openPackage(value)
+                "search_youtube" -> commands.searchYoutube(value)
+                "search_netflix" -> commands.searchNetflix(value)
+                "settings" -> commands.settings()
+                "media" -> commands.media(value)
+                "volume" -> commands.volume(value)
+                else -> RemoteCommands.Result(false, "Comando desconhecido")
+            }
+        }
+    }
 
     /** Abrir telas é mais confiável pela thread principal. */
     private fun <T> onMain(block: () -> T): T {

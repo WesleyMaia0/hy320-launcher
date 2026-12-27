@@ -700,8 +700,8 @@
     const n = norm(q);
     const achados = apps.filter((a) => norm(a.label).includes(n)).slice(0, 4);
     itens = [
-      { ic: '🔎', txt: 'Pesquisar no YouTube: ' + q, run: () => ytSearch(q) },
-      { ic: '▶️', txt: 'Tocar no YouTube: ' + q, run: () => say('tocar ' + q) },
+      { ic: '▶️', txt: 'Tocar no YouTube: ' + q, run: () => ytSearch(q) },
+      { ic: '🔎', txt: 'Pesquisar no YouTube: ' + q, run: () => cmd('search_youtube', q) },
       ...achados.map((a) => ({ img: iconUrl(a.pkg), txt: 'Abrir ' + a.label, run: () => cmd('open', a.pkg) })),
       { ic: '🤖', txt: 'Pedir ao ' + wake() + ': ' + q, run: () => say(q) },
     ];
@@ -798,9 +798,10 @@
     if (falar) speak(msg, r.ok);
   }
 
+  // Microfone do YouTube: toca o primeiro vídeo (o YouTube da TV obedece bem a "abrir vídeo").
   async function ytSearch(text) {
-    assistant('working', 'Pesquisando no YouTube…', '“' + text + '”');
-    const r = await cmd('search_youtube', text);
+    assistant('working', 'Procurando no YouTube…', '“' + text + '”');
+    const r = await cmd('play_youtube', text);
     assistant(r.ok ? 'done' : 'error', r.ok ? 'Concluído ✓' : 'Não consegui', r.message || '', 3500);
   }
 

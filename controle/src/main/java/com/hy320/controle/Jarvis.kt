@@ -78,11 +78,27 @@ class Jarvis(private val context: Context, private val events: Events) {
         }
     }
 
+    /** Palavras que o reconhecimento deve preferir (nomes dos apps do projetor + comandos). */
+    var hints: List<String> = emptyList()
+
     private fun intent() = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
         .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
         .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "pt-BR")
+        .putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "pt-BR")
         .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
         .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
+        // Espera a pessoa terminar a frase (não corta no meio de "abrir… Netflix").
+        .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1500L)
+        .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1200L)
+        .putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 1500L)
+        .apply {
+            if (android.os.Build.VERSION.SDK_INT >= 33) {
+                putStringArrayListExtra(RecognizerIntent.EXTRA_BIASING_STRINGS, ArrayList(
+                    (listOf(name, "abrir", "tocar", "pesquisar", "YouTube", "Netflix", "HDMI", "volume", "pausa",
+                        "assistir mais tarde", "voltar", "início") + hints).distinct().take(100)
+                ))
+            }
+        }
 
     private fun start() {
         if (paused && !once) return

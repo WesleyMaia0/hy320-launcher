@@ -5,14 +5,42 @@
         <item name="android:statusBarColor">#2A0B5E</item>
         <item name="android:navigationBarColor">#0A0414</item>
         <item name="android:colorAccent">#B26BFF</item>
+        <item name="android:alertDialogTheme">@style/ControleDialog</item>
+    </style>
+
+    <!-- Janelas (perguntas, listas) no mesmo visual roxo escuro do app -->
+    <style name="ControleDialog" parent="android:Theme.Material.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/dialog_bg</item>
+        <item name="android:colorBackground">#17112A</item>
+        <item name="android:colorAccent">#B26BFF</item>
+        <item name="android:textColorPrimary">#FFFFFF</item>
+        <item name="android:textColorSecondary">#B3FFFFFF</item>
+        <item name="android:textColorHint">#66FFFFFF</item>
+        <item name="android:colorControlNormal">#80B26BFF</item>
+        <item name="android:colorControlActivated">#B26BFF</item>
+        <item name="android:windowAnimationStyle">@style/SheetAnim</item>
+    </style>
+
+    <style name="Sheet" parent="android:Theme.Material.Dialog.NoActionBar">
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowIsFloating">true</item>
+        <item name="android:backgroundDimAmount">0.6</item>
+        <item name="android:windowAnimationStyle">@style/SheetAnim</item>
+        <item name="android:colorAccent">#B26BFF</item>
+    </style>
+
+    <style name="SheetAnim">
+        <item name="android:windowEnterAnimation">@anim/sheet_in</item>
+        <item name="android:windowExitAnimation">@anim/sheet_out</item>
     </style>
 
     <style name="Key">
         <item name="android:layout_width">0dp</item>
-        <item name="android:layout_height">68dp</item>
+        <item name="android:layout_height">48dp</item>
         <item name="android:layout_weight">1</item>
-        <item name="android:layout_marginStart">10dp</item>
-        <item name="android:layout_marginEnd">10dp</item>
+        <item name="android:layout_marginStart">14dp</item>
+        <item name="android:layout_marginEnd">14dp</item>
+        <item name="android:padding">12dp</item>
         <item name="android:background">@drawable/btn_round</item>
         <item name="android:scaleType">centerInside</item>
         <item name="android:adjustViewBounds">false</item>
@@ -24,8 +52,8 @@
         <item name="android:layout_weight">1</item>
         <item name="android:gravity">center</item>
         <item name="android:textColor">#B3FFFFFF</item>
-        <item name="android:textSize">12sp</item>
-        <item name="android:layout_marginTop">4dp</item>
+        <item name="android:textSize">11sp</item>
+        <item name="android:layout_marginTop">2dp</item>
     </style>
 
     <style name="Arrow">

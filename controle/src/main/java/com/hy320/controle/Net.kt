@@ -34,7 +34,39 @@ object Net {
         get() = prefs().getString("token", null)
         set(v) = prefs().edit().putString("token", v).apply()
 
-    val ready get() = base != null && token != null
+    /** Endereço do projetor pela internet (site do Cloudflare): reserva quando o Wi-Fi falha. */
+    var cloud: String?
+        get() = prefs().getString("cloud", null)
+        set(v) = prefs().edit().putString("cloud", v).apply()
+
+    const val CLOUD_HOST = "https://hy320.painel-pessoal.workers.dev"
+
+    /** Código do controle (8 letras/números que aparecem na tela do projetor). */
+    fun setRoom(code: String) {
+        val c = code.uppercase().replace(Regex("[^A-Z0-9]"), "")
+        if (c.length == 8) cloud = "$CLOUD_HOST/r/$c"
+    }
+
+    val known get() = base != null || cloud != null
+    val ready get() = known && token != null
+
+    @Volatile private var localFailedAt = 0L
+    @Volatile private var searching = false
+
+    /** Procura o projetor no Wi-Fi em segundo plano, sem perguntar nada (o IP pode ter mudado). */
+    fun refreshLocal() {
+        if (searching) return
+        searching = true
+        main.post {
+            find { found ->
+                searching = false
+                if (found != null) {
+                    base = found
+                    localFailedAt = 0
+                }
+            }
+        }
+    }
 
     /** Nome do assistente (padrão "Jarvis"); o projetor guarda o oficial. */
     var wake: String
@@ -131,29 +163,53 @@ object Net {
         }, 6000)
     }
 
-    /** Chama a API do projetor em segundo plano; a resposta volta na thread principal. */
-    fun call(path: String, body: JSONObject?, base: String? = this.base, done: (Int, JSONObject) -> Unit) {
-        val root = base ?: return done(0, JSONObject().put("message", "Projetor não encontrado"))
+    /**
+     * Chama a API do projetor em segundo plano; a resposta volta na thread principal.
+     * Tenta pelo Wi-Fi; se não responder, usa a internet (Cloudflare) na hora e procura o
+     * projetor de novo no Wi-Fi em segundo plano. A pessoa não precisa digitar IP.
+     */
+    fun call(path: String, body: JSONObject?, done: (Int, JSONObject) -> Unit) {
         io.execute {
-            var code = 0
-            val json = try {
-                val c = URL(root + path).openConnection() as HttpURLConnection
-                c.connectTimeout = 3000
-                c.readTimeout = 8000
-                c.setRequestProperty("Content-Type", "application/json")
-                c.setRequestProperty("X-Token", token.orEmpty())
-                if (body != null) {
-                    c.requestMethod = "POST"
-                    c.doOutput = true
-                    c.outputStream.use { it.write(body.toString().toByteArray()) }
+            val local = base
+            val remote = cloud
+            // Se o Wi-Fi falhou há menos de 1 minuto, vai direto pela internet.
+            val skipLocal = remote != null && System.currentTimeMillis() - localFailedAt < 60_000
+            var result: Pair<Int, JSONObject>? = null
+            if (local != null && !skipLocal) {
+                result = request(local + path, body, 2500)
+                if (result.first == 0) {
+                    localFailedAt = System.currentTimeMillis()
+                    refreshLocal()
                 }
-                code = c.responseCode
-                val stream = if (code in 200..299) c.inputStream else c.errorStream
-                JSONObject(stream?.bufferedReader()?.use { it.readText() } ?: "{}")
-            } catch (e: Exception) {
-                JSONObject().put("message", "Sem conexão com o projetor (mesmo Wi-Fi?)")
             }
+            if ((result == null || result.first == 0) && remote != null) {
+                result = request(remote + path, body, 6000)
+                if (local == null) refreshLocal()
+            }
+            val (code, json) = result ?: (0 to JSONObject().put("message", "Procurando o projetor…"))
+            if (code == 0) json.put("message", "O projetor não respondeu. Ele está ligado?")
+            if (code == 200 && path == "/api/info") json.optString("room").takeIf { it.length == 8 }?.let { setRoom(it) }
             main.post { done(code, json) }
         }
+    }
+
+    private fun request(url: String, body: JSONObject?, timeout: Int): Pair<Int, JSONObject> = try {
+        val c = URL(url).openConnection() as HttpURLConnection
+        c.connectTimeout = timeout
+        c.readTimeout = 12000
+        c.setRequestProperty("Content-Type", "application/json")
+        c.setRequestProperty("X-Token", token.orEmpty())
+        if (body != null) {
+            c.requestMethod = "POST"
+            c.doOutput = true
+            c.outputStream.use { it.write(body.toString().toByteArray()) }
+        }
+        val code = c.responseCode
+        val stream = if (code in 200..299) c.inputStream else c.errorStream
+        val text = stream?.bufferedReader()?.use { it.readText() } ?: "{}"
+        // O Cloudflare responde 503 quando o projetor está desligado: conta como "sem resposta".
+        if (code == 503) 0 to JSONObject() else code to (try { JSONObject(text) } catch (e: Exception) { JSONObject() })
+    } catch (e: Exception) {
+        0 to JSONObject()
     }
 }

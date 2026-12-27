@@ -26,7 +26,7 @@ class VoiceCommands(private val commands: RemoteCommands, private val wakeWord: 
         if (t.isEmpty()) return RemoteCommands.Result(true, "Estou ouvindo. Diga um comando, por exemplo: abrir YouTube")
 
         // Mexer DENTRO do YouTube (menu do vídeo) só dá pelo Bluetooth do app Android.
-        if (Regex("assistir (mais )?tarde|ver (mais )?tarde|ver depois|assistir depois").containsMatchIn(t)) {
+        if (Regex("mais tarde|mas tarde|ver depois|assistir depois|watch later").containsMatchIn(t)) {
             return RemoteCommands.Result(false, "Para salvar em Assistir mais tarde, use o app HY320 Controle no Android com o Bluetooth ligado")
         }
 
