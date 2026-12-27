@@ -51,7 +51,10 @@ class MainActivity : Activity() {
     }
 
     private val packageReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) = reloadApps()
+        override fun onReceive(context: Context, intent: Intent) {
+            reloadApps()
+            com.hy320.launcher.remote.RemoteService.start(context, com.hy320.launcher.remote.RemoteService.ACTION_APPS_CHANGED)
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -75,6 +78,8 @@ class MainActivity : Activity() {
         })
 
         reloadApps()
+        // Controle pela rede (site para iPhone/computador e voz).
+        com.hy320.launcher.remote.RemoteService.start(this)
         playIntro()
         announceUpdate()
         // Primeira verificação depois que o projetor terminou de ligar.

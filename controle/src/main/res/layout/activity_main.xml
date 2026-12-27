@@ -63,6 +63,49 @@
             android:textStyle="bold" />
     </LinearLayout>
 
+    <!-- Voz: falar com o projetor pelo Wi-Fi -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="14dp"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/btnTalk"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_weight="1"
+            android:background="@drawable/btn_pill"
+            android:gravity="center"
+            android:text="🎤  Falar"
+            android:textColor="#FFFFFF"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/btnJarvis"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_marginStart="10dp"
+            android:layout_weight="1"
+            android:background="@drawable/field_bg"
+            android:gravity="center"
+            android:text="Jarvis: desligado"
+            android:textColor="#FFFFFF"
+            android:textSize="15sp" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/voiceReply"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:gravity="center"
+        android:minHeight="20dp"
+        android:textColor="#B26BFF"
+        android:textSize="14sp"
+        android:textStyle="bold" />
+
     <!-- Centro: setas + OK, ou touchpad (mouse) -->
     <FrameLayout
         android:layout_width="match_parent"

@@ -50,6 +50,9 @@ class SettingsActivity : Activity() {
                 if (HomeGuardService.isEnabled(this)) "Ativo ✓ a tela antiga não aparece mais"
                 else "Desligado: toque para ativar"
             }) { openGuardSetup() },
+            Tile(R.drawable.ic_wifi, "Controle pelo site e voz", {
+                com.hy320.launcher.remote.RemoteService.address(this)?.removePrefix("http://") ?: "Conecte o Wi-Fi"
+            }) { showWebRemote() },
             Tile(R.drawable.ic_bluetooth, "Controle pelo celular", { "App HY320 Controle no celular Android" }) {
                 showPhoneRemote()
             },
@@ -167,6 +170,41 @@ class SettingsActivity : Activity() {
             photoCount = -1
             refreshTiles()
         }
+    }
+
+    // ---------- Controle pelo site e voz ----------
+
+    private fun showWebRemote() {
+        val access = com.hy320.launcher.remote.RemoteAccess
+        val address = com.hy320.launcher.remote.RemoteService.address(this)
+        val devices = access.devices(this)
+        val options = mutableListOf(
+            AppMenu.Option("Como abrir no iPhone ou computador") {
+                android.app.AlertDialog.Builder(this)
+                    .setTitle("Controle pelo site")
+                    .setMessage(
+                        if (address == null) "Conecte o projetor ao Wi-Fi primeiro." else
+                            "No iPhone (Safari) ou no computador, no mesmo Wi-Fi, abra:\n\n$address\n\n" +
+                                "Na primeira vez, toque em \"Mostrar código no projetor\" e digite o código que aparecer aqui.\n\n" +
+                                "No iPhone: Compartilhar › Adicionar à Tela de Início, para virar um app."
+                    )
+                    .setPositiveButton("OK", null)
+                    .show()
+            },
+        )
+        devices.forEach { d ->
+            options += AppMenu.Option("Remover ${d.name}${if (d.owner) " (dono)" else ""}") {
+                access.remove(this, d.id)
+                Actions.toast(this, "${d.name} não controla mais o projetor")
+            }
+        }
+        if (devices.size > 1) {
+            options += AppMenu.Option("Remover todos os aparelhos") {
+                access.removeAll(this)
+                Actions.toast(this, "Nenhum aparelho controla mais o projetor")
+            }
+        }
+        AppMenu.show(this, "Site e voz · ${devices.size} aparelho(s)", getDrawable(R.drawable.ic_wifi), options)
     }
 
     // ---------- Controle pelo celular ----------
