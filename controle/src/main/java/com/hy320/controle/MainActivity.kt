@@ -93,7 +93,12 @@ class MainActivity : Activity() {
 
     private fun handleIntent(intent: Intent?) {
         if (intent?.action == AppUpdater.ACTION_STATUS) {
-            AppUpdater.handleStatus(this, intent) { voiceReply.text = it; toast(it) }
+            AppUpdater.handleStatus(this, intent) { message ->
+                val ok = message.contains("✓")
+                showAssistant(if (ok) OrbView.Mode.DONE else OrbView.Mode.ERROR, if (ok) "Concluído ✓" else "Não consegui", message)
+                hideLater(5000)
+                findViewById<TextView>(R.id.appVersion).text = "App v${BuildConfig.VERSION_CODE}" + if (ok) " · atualizado ✓" else ""
+            }
         }
     }
 
@@ -101,7 +106,7 @@ class MainActivity : Activity() {
         super.onStart()
         if (ensurePermissions()) startBluetooth()
         // Toda vez que o app abre, ele confere se há versão nova no GitHub e se atualiza sozinho.
-        AppUpdater.check(this, manual = false) { voiceReply.text = it }
+        checkUpdate(manual = false)
     }
 
     override fun onStop() {
@@ -200,6 +205,8 @@ class MainActivity : Activity() {
         findViewById<View>(R.id.btnTalk).setOnClickListener { talk() }
         jarvisButton.setOnClickListener { toggleJarvis() }
         findViewById<View>(R.id.btnSettings).setOnClickListener { showSettings() }
+        findViewById<View>(R.id.btnUpdate).setOnClickListener { checkUpdate(manual = true) }
+        findViewById<TextView>(R.id.appVersion).text = "App v${BuildConfig.VERSION_CODE}"
         tts = TextToSpeech(this) { st ->
             ttsReady = st == TextToSpeech.SUCCESS
             if (ttsReady) {
@@ -434,6 +441,48 @@ class MainActivity : Activity() {
             .show()
     }
 
+    // ---------- Atualização do app ----------
+
+    /** Igual ao ⟳ do projetor: mostra sempre se está verificando, baixando ou atualizado. */
+    private fun checkUpdate(manual: Boolean) {
+        val label = findViewById<TextView>(R.id.appVersion)
+        val button = findViewById<View>(R.id.btnUpdate)
+        val v = BuildConfig.VERSION_CODE
+        AppUpdater.check(this, manual) { step ->
+            when (step) {
+                AppUpdater.Step.Checking -> {
+                    label.text = "App v$v · verificando atualização…"
+                    button.animate().rotationBy(360f).setDuration(700).start()
+                    if (manual) showAssistant(OrbView.Mode.WORKING, "Verificando atualização…", "App v$v")
+                }
+                AppUpdater.Step.UpToDate -> {
+                    label.text = "App v$v · atualizado ✓"
+                    if (manual) {
+                        showAssistant(OrbView.Mode.DONE, "Concluído ✓", "O app já está na versão mais nova (v$v)")
+                        hideLater()
+                    }
+                }
+                is AppUpdater.Step.Downloading -> {
+                    label.text = "Baixando a v${step.version}… ${step.percent}%"
+                    showAssistant(OrbView.Mode.WORKING, "Atualizando o app…", "Baixando a v${step.version}: ${step.percent}%")
+                }
+                is AppUpdater.Step.Installing -> {
+                    label.text = "Instalando a v${step.version}…"
+                    showAssistant(OrbView.Mode.WORKING, "Atualizando o app…", "Instalando a v${step.version}. O app vai reabrir sozinho.")
+                }
+                AppUpdater.Step.NeedsPermission -> {
+                    label.text = "App v$v · falta permitir atualizar sozinho"
+                    showAssistant(OrbView.Mode.ERROR, "Falta uma permissão", "Ative \"Permitir desta fonte\" para o app se atualizar")
+                    hideLater(6000)
+                }
+                is AppUpdater.Step.Failed -> {
+                    label.text = "App v$v · não deu para verificar agora"
+                    if (manual) failAssistant("Não deu para atualizar: ${step.reason}")
+                }
+            }
+        }
+    }
+
     // ---------- Engrenagem ----------
 
     private fun showSettings() {
@@ -457,7 +506,7 @@ class MainActivity : Activity() {
                         withProjector { testConnection() }
                     }
                     3 -> askAddress { testConnection() }
-                    5 -> AppUpdater.check(this, manual = true) { voiceReply.text = it; toast(it) }
+                    5 -> checkUpdate(manual = true)
                     6 -> {
                         Net.token = null
                         withProjector { toast("Celular liberado ✓") }

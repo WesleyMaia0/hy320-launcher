@@ -27,29 +27,42 @@ object AppUpdater {
 
     private val base get() = "https://github.com/${BuildConfig.GITHUB_REPO}/releases/latest/download"
 
-    fun check(activity: Activity, manual: Boolean, onMessage: (String) -> Unit) {
+    /** Etapas da atualização, para a tela mostrar sempre o que está acontecendo. */
+    sealed class Step {
+        object Checking : Step()
+        object UpToDate : Step()
+        class Downloading(val version: Int, val percent: Int) : Step()
+        class Installing(val version: Int) : Step()
+        object NeedsPermission : Step()
+        class Failed(val reason: String) : Step()
+    }
+
+    fun check(activity: Activity, manual: Boolean, onStep: (Step) -> Unit) {
         val now = System.currentTimeMillis()
         if (busy || (!manual && now - lastCheck < 2 * 60 * 1000L)) return
         lastCheck = now
         busy = true
-        if (manual) onMessage("Procurando atualização…")
+        fun step(s: Step) = activity.runOnUiThread { onStep(s) }
+        step(Step.Checking)
         io.execute {
             try {
                 val latest = JSONObject(get("$base/version.json")).optInt("versionCode")
                 if (latest <= BuildConfig.VERSION_CODE) {
-                    if (manual) activity.runOnUiThread { onMessage("O app já está na versão mais nova (v${BuildConfig.VERSION_CODE}) ✓") }
+                    step(Step.UpToDate)
                     return@execute
                 }
                 if (!activity.packageManager.canRequestPackageInstalls()) {
+                    step(Step.NeedsPermission)
                     activity.runOnUiThread { askPermission(activity) }
                     return@execute
                 }
-                activity.runOnUiThread { onMessage("Atualizando o app para a v$latest…") }
+                step(Step.Downloading(latest, 0))
                 val apk = File(activity.cacheDir, "controle.apk")
-                download("$base/HY320-Controle.apk", apk)
+                download("$base/HY320-Controle.apk", apk) { step(Step.Downloading(latest, it)) }
+                step(Step.Installing(latest))
                 install(activity, apk)
             } catch (e: Exception) {
-                if (manual) activity.runOnUiThread { onMessage("Não deu para atualizar agora: ${e.message ?: "sem internet"}") }
+                step(Step.Failed(e.message ?: "sem internet"))
             } finally {
                 busy = false
             }
@@ -84,10 +97,28 @@ object AppUpdater {
 
     private fun get(url: String): String = open(url).let { c -> c.inputStream.bufferedReader().use { it.readText() }.also { c.disconnect() } }
 
-    private fun download(url: String, target: File) {
+    private fun download(url: String, target: File, onPercent: (Int) -> Unit) {
         val c = open(url)
         try {
-            c.inputStream.use { input -> target.outputStream().use { input.copyTo(it) } }
+            val total = c.contentLengthLong
+            var done = 0L
+            var shown = -1
+            c.inputStream.use { input ->
+                target.outputStream().use { out ->
+                    val buffer = ByteArray(16 * 1024)
+                    while (true) {
+                        val n = input.read(buffer)
+                        if (n < 0) break
+                        out.write(buffer, 0, n)
+                        done += n
+                        val pct = if (total > 0) (done * 100 / total).toInt() else 0
+                        if (pct != shown && pct % 10 == 0) {
+                            shown = pct
+                            onPercent(pct)
+                        }
+                    }
+                }
+            }
         } finally {
             c.disconnect()
         }
