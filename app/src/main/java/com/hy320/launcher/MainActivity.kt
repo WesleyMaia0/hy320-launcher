@@ -137,6 +137,7 @@ class MainActivity : Activity() {
             overridePendingTransition(R.anim.fade_in, R.anim.stay)
         }
         optimize.setOnClickListener { startActivity(Intent(this, OptimizeActivity::class.java)) }
+        findViewById<View>(R.id.versionLabel).setOnClickListener { showControlCode() }
         update.setOnClickListener { updater.check(manual = true) }
         settings.setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
         val calendar = findViewById<View>(R.id.btnCalendar)
@@ -356,6 +357,44 @@ class MainActivity : Activity() {
         showStatus("Movido para Apps ocultos")
     }
 
+    // ---------- Código do controle em tamanho grande ----------
+
+    /** Mostra o código do site de controle bem grande no meio da tela (o rótulo do topo é pequeno). */
+    private fun showControlCode() {
+        val d = resources.displayMetrics.density
+        val room = com.hy320.launcher.remote.RelayClient.room(this)
+        val dialog = android.app.Dialog(this)
+        fun text(value: String, size: Float, color: Int, bold: Boolean = false, top: Int = 0) =
+            TextView(this).apply {
+                text = value
+                textSize = size
+                setTextColor(color)
+                gravity = android.view.Gravity.CENTER
+                if (bold) typeface = android.graphics.Typeface.DEFAULT_BOLD
+                setPadding(0, (top * d).toInt(), 0, 0)
+            }
+        val box = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            gravity = android.view.Gravity.CENTER_HORIZONTAL
+            setBackgroundResource(R.drawable.update_card_bg)
+            setPadding((48 * d).toInt(), (32 * d).toInt(), (48 * d).toInt(), (32 * d).toInt())
+            isFocusable = true
+            setOnClickListener { dialog.dismiss() }
+        }
+        box.addView(text("Código do controle", 24f, getColor(R.color.branco), bold = true))
+        box.addView(text(room.chunked(4).joinToString("  "), 72f, getColor(R.color.branco), bold = true, top = 12).apply {
+            letterSpacing = 0.12f
+        })
+        box.addView(text("Abra no celular ou computador:", 18f, getColor(R.color.branco_70), top = 12))
+        box.addView(text(com.hy320.launcher.remote.RelayClient.HOST, 26f, getColor(R.color.branco), bold = true, top = 4))
+        box.addView(text("e digite o código acima · aperte OK ou Voltar para fechar", 15f, getColor(R.color.branco_70), top = 16))
+        dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
+        dialog.setContentView(box)
+        dialog.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
+        dialog.show()
+        box.requestFocus()
+    }
+
     // ---------- Tela inicial padrão ----------
 
     override fun onPause() {
@@ -368,7 +407,7 @@ class MainActivity : Activity() {
         resumed = true
         // Endereço do site de controle (iPhone/computador) ao lado da versão.
         val room = com.hy320.launcher.remote.RelayClient.room(this)
-        findViewById<TextView>(R.id.versionLabel).text = "$versionText · código do controle: $room"
+        findViewById<TextView>(R.id.versionLabel).text = "$versionText · código: $room"
         com.hy320.launcher.remote.RemoteService.start(this)
         if (apps.isNotEmpty()) refreshHome() // pode ter mudado em "Apps ocultos"
         pendingRelease?.let {
