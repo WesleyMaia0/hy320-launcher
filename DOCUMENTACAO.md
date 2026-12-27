@@ -2,7 +2,7 @@
 
 Tudo o que foi feito até agora na tela inicial do projetor HY320: o que existe, como usar, como atualizar e o que deu errado no caminho.
 
-*Atualizado em 27/12/2026 · versão publicada: v15*
+*Atualizado em 27/12/2026 · versão publicada: v16*
 
 ---
 
@@ -135,6 +135,47 @@ O controle físico do projetor é lento e falha. Por isso existe um app para **c
   - **iPhone não pode** ser controle Bluetooth, porque a Apple bloqueia.
   - O app Google TV também foi testado e não encontrou o projetor.
 
+### Controle pelo site e voz (iPhone, computador e Android)
+A HY320 Home tem um **site de controle** servido pelo próprio projetor, no Wi-Fi de casa. O endereço aparece em Configurações › **Controle pelo site e voz** (ex.: `http://IP-DO-PROJETOR:8320`).
+
+**O que o site faz:**
+- **Abrir:** apps, HDMI, YouTube e Netflix, mesmo com outro app aberto.
+- **Pesquisar no YouTube:** o vídeo abre direto no projetor.
+- **Mídia:** play/pausa, próximo e anterior.
+- **Volume:** botões e barra.
+- **Setas e OK:** só nas telas da HY320 Home.
+- **Voz:** "Jarvis, abrir YouTube", "tocar Legião Urbana", "volume 30", "pausa", "abrir HDMI", "voltar para o início".
+
+**Quem pode controlar:**
+- Um aparelho novo só entra digitando o **código de 4 números que aparece na tela do projetor**.
+- O primeiro aparelho liberado vira o **dono** e pode remover os outros pelo site.
+- O projetor também remove aparelhos em Configurações › Controle pelo site e voz.
+- O GitHub continua controlando quem pode mudar o sistema.
+
+**Limites:**
+- **Setas dentro de outros apps:** o Android não deixa um app comum apertar teclas dentro de outros apps sem Acessibilidade ou ADB. Por isso, dentro do YouTube e da Netflix, as setas pelo site não funcionam. Use o app HY320 Controle (Bluetooth) ou o controle.
+- **Abrir apps pela rede:** só funciona quando a HY320 Home é a **tela inicial padrão**, porque o Android só dá essa permissão para a tela inicial.
+- **Microfone do site:**
+  - Navegadores só liberam o microfone em sites `https`, e o site do projetor é `http`.
+  - No site, o 🎤 usa o **microfone do teclado** do celular. No computador, use Win + H no Windows ou Fn Fn no Mac.
+  - No app Android, o microfone funciona direto.
+
+**No app HY320 Controle (Android):**
+- O botão **Falar** e o **Modo Jarvis** usam o Wi-Fi.
+- O Modo Jarvis fica ouvindo enquanto o app está aberto e só age quando a frase tem "Jarvis".
+- O app acha o projetor sozinho na rede e pede o código na primeira vez.
+- Bluetooth (setas) e Wi-Fi (voz e apps) funcionam juntos.
+
+**Código:** `app/src/main/java/com/hy320/launcher/remote/`:
+- `HttpServer.kt`: servidor;
+- `RemoteService.kt`: rotas;
+- `RemoteAccess.kt`: códigos e aparelhos;
+- `RemoteCommands.kt`: ações;
+- `VoiceCommands.kt`: frases;
+- `PairActivity.kt`: código na tela.
+
+O site fica em `app/src/main/assets/web/index.html`.
+
 ### Atualização automática
 - O projetor verifica se há versão nova 20 segundos depois de ligar, a cada 6 horas e ao voltar para a tela inicial depois de 30 minutos. Também dá para verificar na hora pelo botão ⟳.
 - Quando há versão nova, aparece a tela roxa **"Nova atualização disponível!"**, com o que mudou, os botões **Instalar agora** e **Depois** e a barra de download.
@@ -159,6 +200,7 @@ O controle físico do projetor é lento e falha. Por isso existe um app para **c
 | v13 | Volta sozinha para a HY320 Home depois de atualizar e ao sair do protetor |
 | v14 | Teste da volta automática: o aviso diz "voltou sozinho" |
 | v15 | App HY320 Controle para celular Android e opção "Controle pelo celular" no projetor |
+| v16 | Site de controle (iPhone/computador), voz com "Jarvis", liberação por código na tela |
 
 ---
 
