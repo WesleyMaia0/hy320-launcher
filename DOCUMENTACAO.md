@@ -2,7 +2,7 @@
 
 Tudo o que foi feito até agora na tela inicial do projetor HY320: o que existe, como usar, como atualizar e o que deu errado no caminho.
 
-*Atualizado em 20/12/2026 · versão publicada: v14*
+*Atualizado em 27/12/2026 · versão publicada: v15*
 
 ---
 
@@ -114,6 +114,27 @@ Quando o Android tem dois apps para a mesma tela, a HY320 Home escolhe sozinha o
 - Ao apertar uma tecla, o protetor abre a HY320 Home antes de fechar, para não cair na tela antiga.
 - Para ativar: Configurações › Protetor de tela › "Usar as fotos da HY320 como protetor".
 
+### Controle pelo celular (app HY320 Controle)
+O controle físico do projetor é lento e falha. Por isso existe um app para **celular Android** que transforma o celular num controle Bluetooth.
+- **Como funciona:** o projetor enxerga o celular como um teclado, controle e mouse Bluetooth de verdade. A tecla é enviada no instante do toque e funciona em qualquer app, inclusive YouTube e Netflix.
+- **Botões:**
+  - setas e OK, que repetem enquanto você segura;
+  - Voltar, Início e Menu;
+  - volume, mudo e play/pausa;
+  - liga/desliga.
+  - Os botões de volume do próprio celular também controlam o volume do projetor.
+- **Teclado:** o que é digitado no celular aparece na hora no projetor. Acentos saem sem acento, porque o projetor usa teclado americano.
+- **Mouse:** uma área de toque move o cursor; tocar clica e dois dedos rolam.
+- **Link fixo para baixar no celular:** `github.com/WesleyMaia0/hy320-launcher/releases/latest/download/HY320-Controle.apk`
+- **Parear (uma vez só):**
+  1. No projetor, abra Configurações › **Controle pelo celular** › Deixar o projetor visível.
+  2. No celular, abra o app e toque em **Conectar**.
+  3. Escolha o projetor e confirme o código nos dois aparelhos.
+- **Limites:**
+  - Precisa de Android 9 ou mais novo, e alguns fabricantes desligam esse recurso.
+  - **iPhone não pode** ser controle Bluetooth, porque a Apple bloqueia.
+  - O app Google TV também foi testado e não encontrou o projetor.
+
 ### Atualização automática
 - O projetor verifica se há versão nova 20 segundos depois de ligar, a cada 6 horas e ao voltar para a tela inicial depois de 30 minutos. Também dá para verificar na hora pelo botão ⟳.
 - Quando há versão nova, aparece a tela roxa **"Nova atualização disponível!"**, com o que mudou, os botões **Instalar agora** e **Depois** e a barra de download.
@@ -137,6 +158,7 @@ Quando o Android tem dois apps para a mesma tela, a HY320 Home escolhe sozinha o
 | v12 | Procura a tela escondida de Acessibilidade (não existe neste projetor) |
 | v13 | Volta sozinha para a HY320 Home depois de atualizar e ao sair do protetor |
 | v14 | Teste da volta automática: o aviso diz "voltou sozinho" |
+| v15 | App HY320 Controle para celular Android e opção "Controle pelo celular" no projetor |
 
 ---
 
@@ -276,7 +298,8 @@ App Android em Kotlin, com Views comuns (sem Compose), `minSdk 28` e `targetSdk 
 | `DefaultHome.kt` | Pede ao Android para ser a tela inicial padrão |
 | `HomeGuardService.kt` | Guardião (Acessibilidade): pronto, mas sem como ligar neste projetor |
 | `res/` | Layouts, cores (`values/colors.xml`), ícones e textos |
-| `.github/workflows/build-release.yml` | Compila e publica as versões |
+| `controle/` | App do celular (HY320 Controle): `Hid.kt` (Bluetooth), `MainActivity.kt` (botões), `TouchpadView.kt` (mouse) |
+| `.github/workflows/build-release.yml` | Compila e publica as versões (projetor e celular) |
 | `.github/workflows/protetor.yml` | Atualiza a lista de fotos do protetor |
 
 ---
