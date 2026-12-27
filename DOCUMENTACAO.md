@@ -176,6 +176,35 @@ A HY320 Home tem um **site de controle** servido pelo próprio projetor, no Wi-F
 
 O site fica em `app/src/main/assets/web/index.html`.
 
+### Site na internet (Cloudflare), desde a v19
+- **Endereço fixo:** https://hy320.painel-pessoal.workers.dev
+- **Como entrar:**
+  1. Abra o endereço e digite o **código do controle** (8 letras e números).
+  2. O código aparece na tela inicial do projetor, ao lado da versão.
+  3. Toque em **Mostrar código no projetor** e digite os 4 números que aparecem na tela.
+- **Link direto:** `https://hy320.painel-pessoal.workers.dev/CODIGO`.
+- **Vantagens:** como é `https`, o **microfone funciona direto** no iPhone e no computador. Funciona de qualquer lugar com internet, não só no Wi-Fi de casa.
+- **Como funciona:**
+  - O projetor abre uma conexão com o Cloudflare (`RelayClient.kt`).
+  - O site manda cada pedido por essa conexão (Worker + Durable Object `Room`, em `cloudflare/src/index.js`).
+- **Segurança:**
+  - A regra do código de 4 números continua valendo.
+  - O primeiro projetor que usa um código fica dono dele. Outro aparelho com o mesmo código é recusado.
+- **Publicar mudanças no Cloudflare:** a pasta `cloudflare/` **não** é publicada pelo GitHub Actions. No PC (já logado na conta Cloudflare pessoal), rode `npx wrangler deploy` dentro de `cloudflare/`.
+- **Endereço local:** continua funcionando em `http://IP-DO-PROJETOR:8320`. Atenção ao formato: `http://` com dois pontos e barras, e `:8320` com dois pontos.
+
+### Nome do assistente e indicador na tela (v17)
+- **Trocar o nome do assistente:** pela engrenagem do app ou do site, o "Jarvis" pode virar qualquer nome.
+- **Frases compostas:** "abrir no YouTube e tocar resenha dos amigos" toca o primeiro vídeo da busca. "abrir no YouTube e pesquisar fulano" abre a busca.
+- **Bolinha animada no app e no site:**
+  - **Ouvindo:** mostra o que está sendo falado.
+  - **Fazendo:** o projetor está executando o pedido.
+  - **Concluído:** terminou.
+
+### App do celular se atualiza sozinho (v17/v18)
+- Ao abrir, o app HY320 Controle verifica se há versão nova no GitHub e instala sozinho. Na primeira vez, o Android pede a permissão "instalar apps desconhecidos".
+- **Desde a v18:** o botão ⟳ verifica na hora, e ao lado do título aparece "App vN · atualizado ✓" ou o progresso do download.
+
 ### Atualização automática
 - O projetor verifica se há versão nova 20 segundos depois de ligar, a cada 6 horas e ao voltar para a tela inicial depois de 30 minutos. Também dá para verificar na hora pelo botão ⟳.
 - Quando há versão nova, aparece a tela roxa **"Nova atualização disponível!"**, com o que mudou, os botões **Instalar agora** e **Depois** e a barra de download.
@@ -201,6 +230,9 @@ O site fica em `app/src/main/assets/web/index.html`.
 | v14 | Teste da volta automática: o aviso diz "voltou sozinho" |
 | v15 | App HY320 Controle para celular Android e opção "Controle pelo celular" no projetor |
 | v16 | Site de controle (iPhone/computador), voz com "Jarvis", liberação por código na tela |
+| v17 | Nome do assistente personalizável, "tocar" vídeo direto, indicador Ouvindo/Fazendo/Concluído, app do celular se atualiza sozinho |
+| v18 | Botão ⟳ de atualizar no app do celular |
+| v19 | Site no Cloudflare com link fixo e microfone, código do controle na tela inicial |
 
 ---
 
