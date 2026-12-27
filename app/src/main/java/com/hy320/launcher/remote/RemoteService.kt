@@ -42,6 +42,7 @@ class RemoteService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        recordCrashes(this)
         startForeground(NOTIFICATION_ID, notification())
         commands = RemoteCommands(this)
         voice = VoiceCommands(commands) { RemoteAccess.wakeWord(this) }
@@ -61,6 +62,7 @@ class RemoteService : Service() {
             commands.invalidateApps()
             iconCache.clear()
         }
+        scheduleKeepAlive(this)
         return START_STICKY
     }
 
@@ -146,6 +148,8 @@ class RemoteService : Service() {
                 put("room", RelayClient.room(this@RemoteService))
                 put("cloudOnline", cloudConnected)
                 put("notes", notes())
+                put("uptimeMin", (android.os.SystemClock.elapsedRealtime() - startedAt) / 60_000)
+                getSharedPreferences("remote", Context.MODE_PRIVATE).getString("lastCrash", null)?.let { put("lastCrash", it) }
                 if (device != null) put("volume", commands.volumePercent())
             })
             "/api/pair/start" -> {
@@ -170,7 +174,10 @@ class RemoteService : Service() {
             "/api/icon" -> HttpServer.Response(200, "image/png", icon(r.query["pkg"].orEmpty()), cache = true)
             "/api/cmd" -> result(run(body.optString("action"), body.optString("value")))
             "/api/say" -> {
-                val text = body.optString("text")
+                // O celular/site manda as várias opções que o reconhecimento ouviu; usa a mais provável.
+                val options = mutableListOf(body.optString("text"))
+                body.optJSONArray("alternatives")?.let { arr -> for (i in 0 until arr.length()) options += arr.optString(i) }
+                val text = voice.best(options)
                 val res = voice.run(text)
                 // Mostra no projetor também o que o assistente entendeu e fez.
                 val wake = RemoteAccess.wakeWord(this)
@@ -297,6 +304,46 @@ class RemoteService : Service() {
         private const val NOTIFICATION_ID = 320
 
         @Volatile private var instance: RemoteService? = null
+        private val startedAt = android.os.SystemClock.elapsedRealtime()
+        private const val KEEP_ALIVE_MS = 5 * 60 * 1000L
+        @Volatile private var crashHookInstalled = false
+
+        /**
+         * Vigia: a cada 5 minutos o Android chama o serviço de novo. Se o sistema tiver fechado a
+         * HY320 Home (pouca memória, atualização), ele volta sozinho e o site continua funcionando.
+         */
+        fun scheduleKeepAlive(context: Context) {
+            try {
+                val alarms = context.getSystemService(android.app.AlarmManager::class.java) ?: return
+                val pi = android.app.PendingIntent.getForegroundService(
+                    context, 320, Intent(context, RemoteService::class.java).setAction("keepalive"),
+                    android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE,
+                )
+                val at = System.currentTimeMillis() + KEEP_ALIVE_MS
+                val exact = android.os.Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms()
+                if (exact) alarms.setExactAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, at, pi)
+                else alarms.setAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, at, pi)
+            } catch (e: Exception) {
+            }
+        }
+
+        /** Guarda o motivo se o app travar, para dar para ver depois pelo /api/info. */
+        private fun recordCrashes(context: Context) {
+            if (crashHookInstalled) return
+            crashHookInstalled = true
+            val app = context.applicationContext
+            val previous = Thread.getDefaultUncaughtExceptionHandler()
+            Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+                try {
+                    val trace = android.util.Log.getStackTraceString(error).take(1500)
+                    val stamp = java.text.SimpleDateFormat("dd/MM HH:mm", java.util.Locale("pt", "BR")).format(java.util.Date())
+                    app.getSharedPreferences("remote", Context.MODE_PRIVATE).edit()
+                        .putString("lastCrash", "$stamp v${BuildConfig.VERSION_CODE} [${thread.name}] $trace").commit()
+                } catch (e: Throwable) {
+                }
+                previous?.uncaughtException(thread, error)
+            }
+        }
 
         /** O projetor está conectado ao site do Cloudflare agora? */
         val cloudConnected get() = instance?.relay?.connected == true

@@ -24,6 +24,8 @@ object AppUpdater {
     private val io = Executors.newSingleThreadExecutor()
     private var lastCheck = 0L
     @Volatile private var busy = false
+    @Volatile private var statusSeen = true
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
 
     private val base get() = "https://github.com/${BuildConfig.GITHUB_REPO}/releases/latest/download"
 
@@ -141,13 +143,45 @@ object AppUpdater {
             // O resultado volta para a própria tela do app: o Android reabre o app atualizado.
             val intent = Intent(activity, MainActivity::class.java).setAction(ACTION_STATUS)
             val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
+            statusSeen = false
             session.commit(PendingIntent.getActivity(activity, id, intent, flags).intentSender)
+        }
+        // Alguns celulares (Xiaomi/Poco/Redmi) seguram a instalação sem avisar nada.
+        // Se em 15 segundos o Android não respondeu, abre a tela normal de instalação.
+        main.postDelayed({
+            if (!statusSeen && !activity.isFinishing) openInstaller(activity)
+        }, 15_000)
+    }
+
+    /** Plano B: a tela "Instalar atualização" do próprio Android (funciona em qualquer celular). */
+    fun openInstaller(activity: Activity) {
+        statusSeen = true
+        val apk = File(activity.cacheDir, "controle.apk")
+        if (!apk.exists() || apk.length() == 0L) return
+        try {
+            @Suppress("DEPRECATION")
+            val intent = Intent(Intent.ACTION_INSTALL_PACKAGE)
+                .setDataAndType(ApkProvider.uri(activity.packageName), "application/vnd.android.package-archive")
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                .putExtra(Intent.EXTRA_NOT_UNKNOWN_SOURCE, true)
+            activity.startActivity(intent)
+        } catch (e: Exception) {
+            try {
+                activity.startActivity(
+                    Intent(Intent.ACTION_VIEW)
+                        .setDataAndType(ApkProvider.uri(activity.packageName), "application/vnd.android.package-archive")
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                )
+            } catch (e2: Exception) {
+            }
         }
     }
 
     /** Trata o resultado da instalação (chamado pela MainActivity). */
     fun handleStatus(activity: Activity, intent: Intent, onMessage: (String) -> Unit) {
-        when (intent.getIntExtra(PackageInstaller.EXTRA_STATUS, Int.MIN_VALUE)) {
+        val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, Int.MIN_VALUE)
+        if (status != Int.MIN_VALUE) statusSeen = true
+        when (status) {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                 val confirm: Intent? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
@@ -159,7 +193,12 @@ object AppUpdater {
             }
             PackageInstaller.STATUS_SUCCESS -> onMessage("App atualizado para a v${BuildConfig.VERSION_CODE} ✓")
             Int.MIN_VALUE -> Unit
-            else -> onMessage("Atualização não instalada: ${intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "erro"}")
+            PackageInstaller.STATUS_FAILURE_ABORTED -> onMessage("Atualização cancelada. Toque em ⟳ para tentar de novo.")
+            else -> {
+                // O celular recusou a instalação silenciosa: usa a tela normal de instalação.
+                onMessage("Abrindo a instalação da atualização…")
+                openInstaller(activity)
+            }
         }
     }
 }

@@ -220,6 +220,20 @@ O site fica em `app/src/main/assets/web/index.html`.
   - aviso "App atualizado para a vN" com o que mudou.
 - **Voz pelo app Android (Bluetooth):** "Jarvis, assistir mais tarde", "pra baixo 3 vezes", "direita", "ok", "voltar". Essas frases mexem dentro do YouTube e da Netflix, porque vão como teclas pelo Bluetooth. Pelo site (iPhone e computador) isso não é possível: o Android não deixa.
 
+### Controle sempre ligado, voz e reconhecimento (v22)
+- **Controle sempre ligado:**
+  - o serviço do controle (`RemoteService`) agora volta sozinho ao ligar o projetor e depois de cada atualização (`PackageReplacedReceiver`);
+  - um vigia (`AlarmManager`) chama o serviço a cada 5 minutos;
+  - se o app travar, o motivo fica em `/api/info` → `lastCrash`.
+- **Entende melhor o que foi falado:**
+  - o site e o app mandam até 5 opções do que o reconhecimento ouviu; o projetor escolhe a que tem o nome do assistente, verbos e nomes de apps (`VoiceCommands.best`);
+  - também corrige erros comuns ("net flix", "you tube", "h d m i"…) em `fixMishearing`.
+- **Voz:**
+  - usa a voz mais natural do aparelho: as "Natural" do Edge, a do Google, ou no iPhone a melhor voz em português, de preferência masculina e calma;
+  - responde no estilo mordomo ("Pois não, senhor."); dá para escolher a voz e como ele te chama na engrenagem;
+  - a voz real do Jarvis do filme não pode ser usada: é gravação de um ator e pertence à Marvel.
+- **Atualização do app do celular:** se a instalação silenciosa não responder em 15 s ou der erro (comum em Xiaomi/Poco), abre a tela normal "Instalar" do Android (`ApkProvider`). Na engrenagem também há "Baixar a versão nova pelo navegador".
+
 ### App do celular se atualiza sozinho (v17/v18)
 - Ao abrir, o app HY320 Controle verifica se há versão nova no GitHub e instala sozinho. Na primeira vez, o Android pede a permissão "instalar apps desconhecidos".
 - **Desde a v18:** o botão ⟳ verifica na hora, e ao lado do título aparece "App vN · atualizado ✓" ou o progresso do download.
@@ -254,6 +268,7 @@ O site fica em `app/src/main/assets/web/index.html`.
 | v19 | Site no Cloudflare com link fixo e microfone, código do controle na tela inicial |
 | v20 | Código do controle vira botão: aperte OK e ele aparece grande no meio da tela |
 | v21 | Site e app repaginados (animações da Barra do Wesley), pesquisa, robô liga/desliga, microfone que envia sozinho, logos de volta, "Assistir mais tarde", mouse com sensibilidade e zoom, aviso de novidades |
+| v22 | Controle pela rede volta sozinho (ao ligar, depois de atualizar e vigia a cada 5 min), voz mais humana no estilo Jarvis, entende melhor o que foi falado, app do celular com plano B de atualização |
 
 ---
 

@@ -15,7 +15,7 @@ class VoiceCommands(private val commands: RemoteCommands, private val wakeWord: 
 
     fun run(spoken: String): RemoteCommands.Result {
         val original = spoken.trim()
-        var t = normalize(original)
+        var t = fixMishearing(normalize(original))
 
         // Tira o nome do assistente (onde estiver) e palavras de cortesia.
         val wake = wakeVariants().joinToString("|")
@@ -92,6 +92,46 @@ class VoiceCommands(private val commands: RemoteCommands, private val wakeWord: 
             play != null -> commands.playYoutube(query)
             else -> commands.searchYoutube(query)
         }
+    }
+
+    /** Corrige o que o reconhecimento de voz costuma ouvir errado ("net flix", "you tube"…). */
+    private fun fixMishearing(t: String): String {
+        var x = " $t "
+        listOf(
+            "(net ?flix|net ?flex|netiflix|netiflex|netflics|neflix|nettflix|net flics|neti flix)" to "netflix",
+            "(you ?tube|iu ?tube|iu ?tub[ei]?|yu ?tub[ei]?|you ?tub[ei]|u tube|youtubi)" to "youtube",
+            "(h d m i|aga de eme i|aga dm i|hdm i|h dmi|agadmi)" to "hdmi",
+            "(spot ?fy|espotifai|spotifai|spot ?ify|spot fai)" to "spotify",
+            "(disney plus|disney mais|disnei plus|disnei)" to "disney",
+            "(prime video|praime video|amazon prime)" to "prime video",
+            "(globo ?play|globoplei)" to "globoplay",
+            "(jarbes|jarvas|jarvi|jarviz|jarvez|charles|jarvys)" to "jarvis",
+        ).forEach { (from, to) -> x = x.replace(Regex("(?<= )$from(?= )"), to) }
+        return x.trim()
+    }
+
+    /**
+     * O reconhecimento de voz devolve várias opções do que ouviu. Escolhe a que mais parece
+     * um comando: tem o nome do assistente, verbos conhecidos e nomes de apps do projetor.
+     */
+    fun best(options: List<String>): String {
+        val list = options.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        if (list.size <= 1) return list.firstOrNull().orEmpty()
+        val wake = Regex("\\b(${wakeVariants().joinToString("|")})\\b")
+        val verbs = Regex("\\b($openVerb|$playVerb|$searchVerb|volume|som|pausa|pause|proximo|anterior|inicio|mudo|youtube|netflix|hdmi)\\b")
+        val labels = try {
+            commands.apps().map { normalize(it.label) }.filter { it.length >= 3 }
+        } catch (e: Exception) {
+            emptyList()
+        }
+        return list.maxByOrNull { option ->
+            val t = fixMishearing(normalize(option))
+            var score = 0
+            if (wake.containsMatchIn(t)) score += 3
+            score += verbs.findAll(t).count().coerceAtMost(3) * 2
+            if (labels.any { Regex("\\b${Regex.escape(it)}\\b").containsMatchIn(t) }) score += 4
+            score * 10 - list.indexOf(option) // empate: fica com a primeira opção
+        } ?: list.first()
     }
 
     private fun wakeVariants(): List<String> {

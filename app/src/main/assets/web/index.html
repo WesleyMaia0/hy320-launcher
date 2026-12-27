@@ -86,6 +86,9 @@
   /* Campos */
   .campo { width: 100%; height: 52px; padding: 0 16px; border-radius: 16px; border: 1px solid var(--borda); background: rgba(0,0,0,.28);
     color: var(--texto); font: inherit; font-size: 16px; outline: none; transition: border-color .2s, box-shadow .3s; -webkit-user-select: text; user-select: text; }
+  select.campo { appearance: none; -webkit-appearance: none; padding-right: 36px; cursor: pointer;
+    background: rgba(0,0,0,.28) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%239a97b3' d='M7 10l5 5 5-5z'/%3E%3C/svg%3E") no-repeat right 10px center / 22px; }
+  select.campo option { background: #13101f; color: #ecebf5; }
   .campo:focus { border-color: rgba(167,139,250,.65); box-shadow: 0 0 0 4px rgba(167,139,250,.13); }
 
   /* Barra de pesquisa */
@@ -439,6 +442,13 @@
       <button id="wakeSave" class="btn prim peq" style="height:52px">Salvar</button>
     </div>
     <div class="chave-linha"><span>Responder falando</span><button id="speak" class="elastico ligado" role="switch" aria-checked="true"><span></span></button></div>
+    <label>Voz do assistente</label>
+    <div class="linha">
+      <select id="voiceSel" class="campo" style="flex:1"></select>
+      <button id="voiceTest" class="btn peq" style="height:52px">▶ Ouvir</button>
+    </div>
+    <label>Como o assistente te chama</label>
+    <input id="titleName" class="campo" type="text" maxlength="20" placeholder="senhor (deixe vazio para nenhum)">
     <label>Link deste site (funciona em qualquer lugar)</label>
     <div class="linha"><div id="siteAddr" class="endereco"></div><button id="copyAddr" class="btn peq">Copiar</button></div>
     <p class="dica-txt" id="installHint"></p>
@@ -722,29 +732,70 @@
 
   // ---------- Voz ----------
   let falar = localStorage.getItem('hy320.speak') !== '0';
-  function speak(text) {
-    if (!falar || !window.speechSynthesis || !text) return;
-    const u = new SpeechSynthesisUtterance(text);
+  // Voz mais humana possível: as vozes "Natural" (neurais) do aparelho, de preferência masculina e calma,
+  // no estilo mordomo do Jarvis. A pessoa pode escolher outra na engrenagem.
+  const MASCULINAS = /antonio|donato|fabio|humberto|julio|nicolau|valerio|felipe|daniel|ricardo|male|masculin/i;
+  function vozesPt() {
+    if (!window.speechSynthesis) return [];
+    return speechSynthesis.getVoices().filter((v) => /^pt/i.test(v.lang))
+      .sort((a, b) => nota(b) - nota(a));
+  }
+  function nota(v) {
+    let n = 0;
+    if (/pt(-|_)BR/i.test(v.lang)) n += 50;
+    if (/natural|neural|online|premium|enhanced|aprimorad/i.test(v.name)) n += 30;
+    if (MASCULINAS.test(v.name)) n += 15;
+    if (/google/i.test(v.name)) n += 20; // a voz do Google é bem mais natural que as antigas do Windows
+    if (/microsoft/i.test(v.name) && !/natural|online/i.test(v.name)) n -= 12;
+    if (/compact|eloquence|espeak/i.test(v.name)) n -= 40;
+    return n;
+  }
+  function vozEscolhida() {
+    const lista = vozesPt();
+    const salva = localStorage.getItem('hy320.voice');
+    return lista.find((v) => v.voiceURI === salva) || lista[0] || null;
+  }
+  function tratamento() { return (localStorage.getItem('hy320.title') ?? 'senhor').trim(); }
+  function estiloJarvis(msg, ok) {
+    const t = tratamento();
+    const com = (s) => t ? s.replace('{t}', ', ' + t) : s.replace('{t}', '');
+    const inicio = ok ? ['Pois não{t}.', 'Certo{t}.', 'Feito{t}.', 'Agora mesmo{t}.'] : ['Desculpe{t}.', 'Perdão{t}.'];
+    return com(inicio[Math.floor(Math.random() * inicio.length)]) + ' ' + msg.replace(/ ?✓/g, '');
+  }
+  function speak(text, ok = true, cru = false) {
+    if (!window.speechSynthesis || !text) return;
+    const u = new SpeechSynthesisUtterance(cru ? text : estiloJarvis(text, ok));
     u.lang = 'pt-BR';
-    const v = speechSynthesis.getVoices().find((x) => /pt(-|_)BR/i.test(x.lang));
-    if (v) u.voice = v;
+    const v = vozEscolhida();
+    if (v) { u.voice = v; u.lang = v.lang; }
+    u.rate = 1.03;
+    u.pitch = v && MASCULINAS.test(v.name) ? 0.95 : 1;
     speechSynthesis.cancel();
     speechSynthesis.speak(u);
   }
+  if (window.speechSynthesis) speechSynthesis.onvoiceschanged = () => { if (!$('settings').classList.contains('aberto')) return; preencherVozes(); };
+  function preencherVozes() {
+    const sel = $('voiceSel');
+    const lista = vozesPt();
+    const atual = vozEscolhida();
+    sel.innerHTML = lista.length
+      ? lista.map((v, i) => `<option value="${esc(v.voiceURI)}"${atual && v.voiceURI === atual.voiceURI ? ' selected' : ''}>${esc(v.name.replace(/^Microsoft /, '').replace(/ - .*$/, ''))}${i === 0 ? ' (recomendada)' : ''}</option>`).join('')
+      : '<option>Voz padrão do aparelho</option>';
+  }
 
-  async function say(text) {
+  async function say(text, alternatives) {
     text = (text || '').trim();
     if (!text) return;
     assistant('working', 'Fazendo…', '“' + text + '”');
     $('vozTexto').textContent = '“' + text + '”';
     $('vozSub').textContent = 'Fazendo…';
-    const r = await api('/api/say', { text });
+    const r = await api('/api/say', { text, alternatives: alternatives || [] });
     const msg = r.message || 'O projetor não respondeu';
     assistant(r.ok ? 'done' : 'error', r.ok ? 'Concluído ✓' : 'Não consegui', msg, 3800);
     $('vozSub').textContent = msg;
     flash($('mic'), r.ok);
     if (/Volume/.test(msg)) refreshVolume(msg);
-    speak(msg);
+    if (falar) speak(msg, r.ok);
   }
 
   async function ytSearch(text) {
@@ -802,15 +853,17 @@
     r.lang = 'pt-BR';
     r.interimResults = true;
     r.continuous = mode === 'jarvis';
+    r.maxAlternatives = 5; // várias opções do que ouviu: o projetor escolhe a que faz mais sentido
     let pendente = '', enviado = false, silencio = null;
     const botao = mode === 'yt' ? $('ytMic') : $('mic');
+    let opcoes = [];
     const entregar = (text) => {
       text = (text || '').trim();
       if (!text || enviado) return;
       enviado = true;
       clearTimeout(silencio);
       try { r.stop(); } catch (e) {}
-      if (mode === 'yt') { busca.value = ''; ytSearch(text); } else say(text);
+      if (mode === 'yt') { busca.value = ''; ytSearch(text); } else say(text, opcoes);
     };
     r.onstart = () => {
       if (mode === 'jarvis') return;
@@ -823,11 +876,15 @@
         for (let i = e.resultIndex; i < e.results.length; i++) {
           const t = e.results[i][0].transcript;
           if (!mentionsWake(t)) continue;
-          if (e.results[i].isFinal) say(t); else assistant('', 'Ouvindo…', t);
+          if (e.results[i].isFinal) say(t, Array.from(e.results[i]).map((x) => x.transcript));
+          else assistant('', 'Ouvindo…', t);
         }
         return;
       }
-      const text = Array.from(e.results).map((x) => x[0].transcript).join('');
+      const todos = Array.from(e.results);
+      const text = todos.map((x) => x[0].transcript).join('');
+      const antes = todos.slice(0, -1).map((x) => x[0].transcript).join('');
+      opcoes = Array.from(todos[todos.length - 1]).map((x) => antes + x.transcript);
       pendente = text;
       assistant('', mode === 'yt' ? 'YouTube: ouvindo…' : 'Ouvindo…', text);
       if (mode === 'yt') busca.value = text; else $('vozTexto').textContent = text;
@@ -879,8 +936,13 @@
     $('installHint').innerHTML = /iPhone|iPad/.test(navigator.userAgent) && !standalone
       ? 'Dica: no Safari toque em <b>Compartilhar › Adicionar à Tela de Início</b> para abrir como app.' : '';
     loadDevices();
+    preencherVozes();
+    $('titleName').value = tratamento();
     abrir('settings');
   };
+  $('voiceSel').onchange = () => { localStorage.setItem('hy320.voice', $('voiceSel').value); speak('Esta é a minha nova voz.', true); };
+  $('voiceTest').onclick = () => speak('Às suas ordens. Diga ' + wake() + ', abrir YouTube.', true);
+  $('titleName').onchange = () => localStorage.setItem('hy320.title', $('titleName').value.trim());
   $('speak').onclick = () => {
     falar = !falar;
     localStorage.setItem('hy320.speak', falar ? '1' : '0');

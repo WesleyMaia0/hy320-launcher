@@ -102,7 +102,12 @@ class MainActivity : Activity() {
         if (intent?.action == AppUpdater.ACTION_STATUS) {
             AppUpdater.handleStatus(this, intent) { message ->
                 val ok = message.contains("✓")
-                showAssistant(if (ok) OrbView.Mode.DONE else OrbView.Mode.ERROR, if (ok) "Concluído ✓" else "Não consegui", message)
+                val opening = message.startsWith("Abrindo")
+                showAssistant(
+                    when { ok -> OrbView.Mode.DONE; opening -> OrbView.Mode.WORKING; else -> OrbView.Mode.ERROR },
+                    when { ok -> "Concluído ✓"; opening -> "Atualizando o app…"; else -> "Não consegui" },
+                    if (opening) "Toque em Atualizar (ou Instalar) na próxima tela" else message,
+                )
                 hideLater(5000)
                 findViewById<TextView>(R.id.appVersion).text = "App v${BuildConfig.VERSION_CODE}" + if (ok) " · atualizado ✓" else ""
             }
@@ -220,6 +225,7 @@ class MainActivity : Activity() {
             ttsReady = st == TextToSpeech.SUCCESS
             if (ttsReady) {
                 tts?.language = Locale("pt", "BR")
+                chooseVoice()
                 tts?.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
                     override fun onStart(utteranceId: String?) = Unit
                     override fun onDone(utteranceId: String?) {
@@ -382,7 +388,9 @@ class MainActivity : Activity() {
         jarvis.pause()
         showAssistant(OrbView.Mode.WORKING, "Fazendo…", "“$text”")
         voiceReply.text = "“$text”"
-        Net.call("/api/say", JSONObject().put("text", text)) { code, json ->
+        val body = JSONObject().put("text", text)
+            .put("alternatives", org.json.JSONArray(jarvis.alternatives.filter { it != text }))
+        Net.call("/api/say", body) { code, json ->
             when {
                 code == 401 -> {
                     Net.token = null
@@ -399,7 +407,7 @@ class MainActivity : Activity() {
                     showAssistant(if (ok) OrbView.Mode.DONE else OrbView.Mode.ERROR, if (ok) "Concluído ✓" else "Não consegui", message)
                     voiceReply.text = message
                     hideLater()
-                    if (ttsReady) tts?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "r") else jarvis.resume()
+                    if (ttsReady) speakReply(message, ok) else jarvis.resume()
                 }
             }
         }
@@ -511,7 +519,7 @@ class MainActivity : Activity() {
                 }
                 is AppUpdater.Step.Installing -> {
                     label.text = "Instalando a v${step.version}…"
-                    showAssistant(OrbView.Mode.WORKING, "Atualizando o app…", "Instalando a v${step.version}. O app vai reabrir sozinho.")
+                    showAssistant(OrbView.Mode.WORKING, "Atualizando o app…", "Instalando a v${step.version}. Se aparecer uma tela do Android, toque em Atualizar.")
                 }
                 AppUpdater.Step.NeedsPermission -> {
                     label.text = "App v$v · falta permitir atualizar sozinho"
@@ -539,6 +547,9 @@ class MainActivity : Activity() {
             "Liberar este celular de novo",
             "Parear o Bluetooth do projetor de novo",
             "O que mudou nesta versão",
+            "Voz do assistente",
+            "Como o assistente te chama: ${title().ifEmpty { "(nada)" }}",
+            "Baixar a versão nova pelo navegador",
         )
         AlertDialog.Builder(this)
             .setTitle("Configurações")
@@ -558,6 +569,10 @@ class MainActivity : Activity() {
                     }
                     7 -> pickDevice()
                     8 -> showWhatsNew(force = true)
+                    9 -> pickVoice()
+                    10 -> askTitle()
+                    11 -> startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(
+                        "https://github.com/${BuildConfig.GITHUB_REPO}/releases/latest/download/HY320-Controle.apk")))
                 }
             }
             .setNegativeButton("Fechar", null)
@@ -911,7 +926,7 @@ class MainActivity : Activity() {
         ui.postDelayed({
             showAssistant(OrbView.Mode.DONE, "Concluído ✓", "Salvo em Assistir mais tarde")
             hideLater()
-            if (ttsReady) tts?.speak("Salvo em assistir mais tarde", TextToSpeech.QUEUE_FLUSH, null, "l")
+            if (ttsReady) speakReply("Salvo em assistir mais tarde", true)
         }, 3200)
     }
 
@@ -980,6 +995,89 @@ class MainActivity : Activity() {
                 }
             }
         }
+    }
+
+    // ---------- Voz do assistente ----------
+
+    private fun ptVoices(): List<android.speech.tts.Voice> = try {
+        tts?.voices.orEmpty().filter { it.locale.language == "pt" }
+            .sortedByDescending { voiceScore(it) }
+    } catch (e: Exception) {
+        emptyList()
+    }
+
+    /** Nota da voz: brasileira, alta qualidade, masculina e calma (estilo Jarvis) vem primeiro. */
+    private fun voiceScore(v: android.speech.tts.Voice): Int {
+        var n = 0
+        if (v.locale.country.equals("BR", true)) n += 50
+        n += v.quality / 10 // QUALITY_VERY_HIGH = 500
+        if (v.features?.contains("notInstalled") == true) n -= 60
+        if (Regex("ptd|male|masc", RegexOption.IGNORE_CASE).containsMatchIn(v.name)) n += 15
+        if (v.isNetworkConnectionRequired) n += 5
+        return n
+    }
+
+    private fun chooseVoice() {
+        val list = ptVoices()
+        val saved = prefs.getString("voice", null)
+        val voice = list.firstOrNull { it.name == saved } ?: list.firstOrNull() ?: return
+        try {
+            tts?.voice = voice
+            tts?.setPitch(if (Regex("ptd|male|masc", RegexOption.IGNORE_CASE).containsMatchIn(voice.name)) 0.92f else 1f)
+            tts?.setSpeechRate(1.03f)
+        } catch (e: Exception) {
+        }
+    }
+
+    private fun title() = prefs.getString("title", "senhor").orEmpty().trim()
+
+    /** Resposta falada no estilo do Jarvis: "Pois não, senhor. Abrindo a Netflix". */
+    private fun speakReply(message: String, ok: Boolean) {
+        val t = title().let { if (it.isEmpty()) "" else ", $it" }
+        val start = (if (ok) listOf("Pois não$t.", "Certo$t.", "Feito$t.", "Agora mesmo$t.") else listOf("Desculpe$t.", "Perdão$t.")).random()
+        tts?.speak("$start ${message.replace("✓", "").trim()}", TextToSpeech.QUEUE_FLUSH, null, "r")
+    }
+
+    private fun pickVoice() {
+        val list = ptVoices()
+        if (list.isEmpty()) {
+            toast("Nenhuma voz em português instalada. Instale em Ajustes › Idioma › Conversão de texto em voz.")
+            return
+        }
+        val names = list.mapIndexed { i, v ->
+            val kind = when {
+                v.isNetworkConnectionRequired -> "online"
+                else -> "no celular"
+            }
+            "Voz ${i + 1} · ${v.locale.country} · $kind" + if (i == 0) " (recomendada)" else ""
+        }.toTypedArray()
+        val current = list.indexOfFirst { it.name == (prefs.getString("voice", null) ?: list.first().name) }.coerceAtLeast(0)
+        AlertDialog.Builder(this)
+            .setTitle("Voz do assistente")
+            .setSingleChoiceItems(names, current) { _, which ->
+                prefs.edit().putString("voice", list[which].name).apply()
+                chooseVoice()
+                speakReply("Esta é a minha nova voz.", true)
+            }
+            .setPositiveButton("Pronto", null)
+            .show()
+    }
+
+    private fun askTitle() {
+        val field = EditText(this).apply {
+            setText(title())
+            hint = "senhor"
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Como o assistente te chama")
+            .setMessage("Ex.: senhor, senhora, Wesley. Deixe vazio para nenhum.")
+            .setView(field)
+            .setPositiveButton("Salvar") { _, _ ->
+                prefs.edit().putString("title", field.text.toString().trim()).apply()
+                speakReply("Combinado.", true)
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
     }
 
     // ---------- Novidades ----------

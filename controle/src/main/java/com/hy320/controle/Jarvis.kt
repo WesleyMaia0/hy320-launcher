@@ -82,7 +82,7 @@ class Jarvis(private val context: Context, private val events: Events) {
         .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
         .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "pt-BR")
         .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-        .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
+        .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
 
     private fun start() {
         if (paused && !once) return
@@ -114,6 +114,10 @@ class Jarvis(private val context: Context, private val events: Events) {
         return variants.any { Regex("\\b${Regex.escape(it)}\\b").containsMatchIn(t) }
     }
 
+    /** Todas as opções do que ouviu na última frase (o projetor escolhe a que faz mais sentido). */
+    var alternatives: List<String> = emptyList()
+        private set
+
     private val listener = object : RecognitionListener {
         override fun onReadyForSpeech(params: Bundle?) = events.onState(true)
         override fun onBeginningOfSpeech() = Unit
@@ -135,6 +139,7 @@ class Jarvis(private val context: Context, private val events: Events) {
 
         override fun onResults(results: Bundle?) {
             val texts = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
+            alternatives = texts
             if (once) {
                 once = false
                 val text = texts.firstOrNull()

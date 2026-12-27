@@ -52,7 +52,7 @@ export class Room extends DurableObject {
     const sockets = this.ctx.getWebSockets("projector");
     if (!sockets.length) {
       if (rest === "/" || rest === "/index.html") return new Response(OFFLINE, { status: 503, headers: { "content-type": "text/html; charset=utf-8" } });
-      return json(503, { ok: false, message: "O projetor está desligado ou sem internet" });
+      return json(503, { ok: false, message: "O projetor não está conectado agora. Se ele estiver ligado, aperte Início no controle dele e tente de novo" });
     }
 
     // Evita que alguém fique pedindo códigos sem parar.
