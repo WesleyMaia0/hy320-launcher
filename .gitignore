@@ -18,3 +18,5 @@ ferramentas/
 # Cloudflare (gerado pelo wrangler)
 cloudflare/.wrangler/
 cloudflare/node_modules/
+app/src/main/assets/notes.txt
+controle/src/main/assets/notes.txt

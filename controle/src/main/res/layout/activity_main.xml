@@ -83,50 +83,78 @@
             android:scaleType="fitCenter"
             android:src="@drawable/ic_power" />
 
-        <TextView
-            android:id="@+id/btnConnect"
-            android:layout_width="wrap_content"
-            android:layout_height="48dp"
-            android:background="@drawable/btn_pill"
-            android:gravity="center"
-            android:paddingStart="18dp"
-            android:paddingEnd="18dp"
-            android:text="Conectar"
-            android:textColor="#FFFFFF"
-            android:textSize="15sp"
-            android:textStyle="bold" />
     </LinearLayout>
 
-    <!-- Voz: falar com o projetor pelo Wi-Fi -->
+    <!-- Voz: robô (assistente sempre ouvindo), microfone grande e microfone do YouTube -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="14dp"
+        android:layout_marginTop="16dp"
+        android:gravity="center_vertical"
         android:orientation="horizontal">
 
-        <TextView
+        <FrameLayout
+            android:layout_width="60dp"
+            android:layout_height="60dp">
+
+            <View
+                android:id="@+id/robotGlow"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="@drawable/robot_glow"
+                android:visibility="invisible" />
+
+            <ImageButton
+                android:id="@+id/btnJarvis"
+                android:layout_width="52dp"
+                android:layout_height="52dp"
+                android:layout_gravity="center"
+                android:background="@drawable/robot_off"
+                android:contentDescription="Assistente sempre ouvindo"
+                android:padding="12dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_robot" />
+        </FrameLayout>
+
+        <LinearLayout
             android:id="@+id/btnTalk"
             android:layout_width="0dp"
-            android:layout_height="48dp"
-            android:layout_weight="1"
-            android:background="@drawable/btn_pill"
-            android:gravity="center"
-            android:text="🎤  Falar"
-            android:textColor="#FFFFFF"
-            android:textSize="16sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/btnJarvis"
-            android:layout_width="0dp"
-            android:layout_height="48dp"
+            android:layout_height="60dp"
             android:layout_marginStart="10dp"
+            android:layout_marginEnd="10dp"
             android:layout_weight="1"
-            android:background="@drawable/field_bg"
+            android:background="@drawable/mic_big"
+            android:clickable="true"
+            android:elevation="4dp"
+            android:focusable="true"
             android:gravity="center"
-            android:text="Jarvis: desligado"
-            android:textColor="#FFFFFF"
-            android:textSize="15sp" />
+            android:orientation="horizontal">
+
+            <ImageView
+                android:layout_width="26dp"
+                android:layout_height="26dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_mic" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:text="Falar"
+                android:textColor="#FFFFFF"
+                android:textSize="17sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <ImageButton
+            android:id="@+id/btnYtMic"
+            android:layout_width="52dp"
+            android:layout_height="52dp"
+            android:background="@drawable/btn_round"
+            android:contentDescription="Falar no YouTube"
+            android:padding="10dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_yt_mic" />
     </LinearLayout>
 
     <TextView
@@ -139,6 +167,29 @@
         android:textColor="#B26BFF"
         android:textSize="14sp"
         android:textStyle="bold" />
+
+    <!-- Atalhos rápidos -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:gravity="center"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/btnLater"
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:background="@drawable/chip_bg"
+            android:drawableStart="@drawable/ic_later"
+            android:drawablePadding="8dp"
+            android:gravity="center"
+            android:paddingStart="16dp"
+            android:paddingEnd="18dp"
+            android:text="Assistir mais tarde"
+            android:textColor="#FFFFFF"
+            android:textSize="14sp" />
+    </LinearLayout>
 
     <!-- Centro: setas + OK, ou touchpad (mouse) -->
     <FrameLayout
@@ -174,23 +225,83 @@
                 android:textStyle="bold" />
         </FrameLayout>
 
-        <com.hy320.controle.TouchpadView
-            android:id="@+id/touchpad"
+        <LinearLayout
+            android:id="@+id/mousePanel"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:background="@drawable/pad_bg"
-            android:visibility="gone" />
+            android:orientation="vertical"
+            android:visibility="gone">
 
-        <TextView
-            android:id="@+id/padHint"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center"
-            android:gravity="center"
-            android:text="Deslize para mover o cursor\nToque para clicar · dois dedos para rolar"
-            android:textColor="#80FFFFFF"
-            android:textSize="14sp"
-            android:visibility="gone" />
+            <FrameLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1">
+
+                <com.hy320.controle.TouchpadView
+                    android:id="@+id/touchpad"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@drawable/pad_bg" />
+
+                <TextView
+                    android:id="@+id/padHint"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center"
+                    android:gravity="center"
+                    android:text="Deslize para mover · toque para clicar\nDois dedos: arrastar rola · pinçar dá zoom\nToque com dois dedos: voltar"
+                    android:textColor="#80FFFFFF"
+                    android:textSize="13sp" />
+            </FrameLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/dpiLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:minWidth="92dp"
+                    android:text="Sensib. 5"
+                    android:textColor="#B3FFFFFF"
+                    android:textSize="13sp" />
+
+                <SeekBar
+                    android:id="@+id/dpi"
+                    android:layout_width="0dp"
+                    android:layout_height="36dp"
+                    android:layout_weight="1"
+                    android:max="9"
+                    android:progressDrawable="@drawable/seek_track"
+                    android:thumb="@drawable/seek_thumb" />
+
+                <TextView
+                    android:id="@+id/zoomOut"
+                    android:layout_width="44dp"
+                    android:layout_height="40dp"
+                    android:layout_marginStart="8dp"
+                    android:background="@drawable/chip_bg"
+                    android:gravity="center"
+                    android:text="−"
+                    android:textColor="#FFFFFF"
+                    android:textSize="20sp" />
+
+                <TextView
+                    android:id="@+id/zoomIn"
+                    android:layout_width="44dp"
+                    android:layout_height="40dp"
+                    android:layout_marginStart="8dp"
+                    android:background="@drawable/chip_bg"
+                    android:gravity="center"
+                    android:text="+"
+                    android:textColor="#FFFFFF"
+                    android:textSize="20sp" />
+            </LinearLayout>
+        </LinearLayout>
     </FrameLayout>
 
     <!-- Campo de digitação (aparece com o botão Teclado) -->

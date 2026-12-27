@@ -201,6 +201,25 @@ O site fica em `app/src/main/assets/web/index.html`.
   - **Fazendo:** o projetor está executando o pedido.
   - **Concluído:** terminou.
 
+### Site e app repaginados (v21)
+- **Site:** visual e animações da Barra do Wesley (`C:\barra-wesley\src\animacoes.ts` e `estilo.css`):
+  - vidro escuro, luz que corre no topo, fundo que respira;
+  - abas que deslizam, botões com mola e onda no toque, ímã no mouse;
+  - balão no volume, esqueleto piscando enquanto as logos carregam.
+- **Barra de pesquisa:** sugere "Pesquisar no YouTube", "Tocar no YouTube", os apps com o nome digitado e "Pedir ao Jarvis". O microfone vermelho da barra é o **microfone do YouTube**: o que você fala vira pesquisa no YouTube do projetor.
+- **Microfone:** toque, fale, e o comando vai sozinho quando você para de falar (sem apertar OK). No endereço local (`http://IP:8320`) o navegador não libera o microfone, então o site manda sozinho para o site seguro do Cloudflare.
+- **Robô:** no lugar de "Modo Jarvis". Aceso e pulsando = ouvindo; apagado = desligado.
+- **Novidades:** quando o projetor atualiza, o site mostra uma vez o que mudou. Também dá para abrir pelo botão ✨. O texto vem da mensagem do commit, que o GitHub grava dentro dos apps (`notes.txt`, passo "Gravar novidades dentro dos apps" do workflow).
+- **Logos dos apps:** pelo Cloudflare o projetor recebia uma senha vazia nas imagens e recusava. Corrigido em `RemoteService.kt`.
+- **App do celular:**
+  - sem o botão "Trocar": o projetor é sempre o mesmo, e parear de novo fica na engrenagem;
+  - robô liga/desliga, microfone grande, microfone do YouTube;
+  - botão **Assistir mais tarde**: segura OK por 1,5 s sobre o vídeo em destaque, desce uma opção e aperta OK;
+  - mouse com **sensibilidade** de 1 a 10, pinçar para zoom (Ctrl + rodinha), toque com dois dedos para voltar;
+  - animações de toque;
+  - aviso "App atualizado para a vN" com o que mudou.
+- **Voz pelo app Android (Bluetooth):** "Jarvis, assistir mais tarde", "pra baixo 3 vezes", "direita", "ok", "voltar". Essas frases mexem dentro do YouTube e da Netflix, porque vão como teclas pelo Bluetooth. Pelo site (iPhone e computador) isso não é possível: o Android não deixa.
+
 ### App do celular se atualiza sozinho (v17/v18)
 - Ao abrir, o app HY320 Controle verifica se há versão nova no GitHub e instala sozinho. Na primeira vez, o Android pede a permissão "instalar apps desconhecidos".
 - **Desde a v18:** o botão ⟳ verifica na hora, e ao lado do título aparece "App vN · atualizado ✓" ou o progresso do download.
@@ -233,6 +252,8 @@ O site fica em `app/src/main/assets/web/index.html`.
 | v17 | Nome do assistente personalizável, "tocar" vídeo direto, indicador Ouvindo/Fazendo/Concluído, app do celular se atualiza sozinho |
 | v18 | Botão ⟳ de atualizar no app do celular |
 | v19 | Site no Cloudflare com link fixo e microfone, código do controle na tela inicial |
+| v20 | Código do controle vira botão: aperte OK e ele aparece grande no meio da tela |
+| v21 | Site e app repaginados (animações da Barra do Wesley), pesquisa, robô liga/desliga, microfone que envia sozinho, logos de volta, "Assistir mais tarde", mouse com sensibilidade e zoom, aviso de novidades |
 
 ---
 

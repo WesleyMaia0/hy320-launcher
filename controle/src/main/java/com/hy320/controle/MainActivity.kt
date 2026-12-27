@@ -36,14 +36,17 @@ import java.util.Locale
 class MainActivity : Activity() {
 
     private lateinit var status: TextView
-    private lateinit var connectButton: TextView
     private lateinit var typeField: EditText
     private var mouseMode = false
     private var lastTyped = ""
     private var warnedAt = 0L
     private var pendingBond: BluetoothDevice? = null
     private lateinit var voiceReply: TextView
-    private lateinit var jarvisButton: TextView
+    private lateinit var jarvisButton: ImageButton
+    private lateinit var robotGlow: View
+    private var robotPulse: android.animation.Animator? = null
+    private var youtubeMode = false
+    private val prefs by lazy { getSharedPreferences("controle", Context.MODE_PRIVATE) }
     private lateinit var jarvis: Jarvis
     private var tts: TextToSpeech? = null
     private var ttsReady = false
@@ -52,7 +55,6 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
         status = findViewById(R.id.status)
-        connectButton = findViewById(R.id.btnConnect)
         typeField = findViewById(R.id.typeField)
 
         // Setas e OK: teclado (o projetor repete sozinho enquanto o dedo segura).
@@ -74,10 +76,15 @@ class MainActivity : Activity() {
 
         findViewById<View>(R.id.keyboard).setOnClickListener { toggleKeyboard() }
         findViewById<View>(R.id.mode).setOnClickListener { toggleMouse() }
-        connectButton.setOnClickListener { pickDevice() }
-        status.setOnClickListener { pickDevice() }
+        // Só aparece "toque para conectar" quando o Bluetooth não está ligado ao projetor.
+        status.setOnClickListener { if (Hid.state != Hid.State.CONNECTED) pickDevice() }
+        findViewById<View>(R.id.btnLater).setOnClickListener { watchLater() }
+        setupMouse()
         setupTyping()
         setupVoice()
+        listOf(R.id.btnTalk, R.id.btnJarvis, R.id.btnYtMic, R.id.btnLater, R.id.btnUpdate, R.id.btnSettings,
+            R.id.keyboard, R.id.mode).forEach { springy(findViewById(it)) }
+        showWhatsNew()
 
         Hid.onChange = { updateStatus() }
         registerSystem(bondReceiver, IntentFilter(BluetoothDevice.ACTION_BOND_STATE_CHANGED))
@@ -202,7 +209,9 @@ class MainActivity : Activity() {
         orb = findViewById(R.id.orb)
         jarvis = Jarvis(this, voiceEvents)
         jarvis.name = Net.wake
+        robotGlow = findViewById(R.id.robotGlow)
         findViewById<View>(R.id.btnTalk).setOnClickListener { talk() }
+        findViewById<View>(R.id.btnYtMic).setOnClickListener { talk(youtube = true) }
         jarvisButton.setOnClickListener { toggleJarvis() }
         findViewById<View>(R.id.btnSettings).setOnClickListener { showSettings() }
         findViewById<View>(R.id.btnUpdate).setOnClickListener { checkUpdate(manual = true) }
@@ -231,13 +240,20 @@ class MainActivity : Activity() {
     private val voiceEvents = object : Jarvis.Events {
         override fun onHearing(text: String) = showAssistant(OrbView.Mode.LISTENING, "Ouvindo…", text)
         override fun onLevel(rmsDb: Float) = orb.setLevel(rmsDb)
-        override fun onCommand(text: String) = say(text)
+        override fun onCommand(text: String) {
+            if (youtubeMode) {
+                youtubeMode = false
+                searchYoutube(text)
+            } else {
+                say(text)
+            }
+        }
         override fun onNothingHeard() {
             showAssistant(OrbView.Mode.ERROR, "Não ouvi nada", "Toque em Falar e fale perto do celular")
             hideLater()
         }
         override fun onState(listening: Boolean) {
-            if (jarvis.continuous) jarvisButton.alpha = if (listening) 1f else 0.8f
+            if (jarvis.continuous) robotGlow.alpha = if (listening) 1f else 0.5f
         }
     }
 
@@ -292,14 +308,16 @@ class MainActivity : Activity() {
         return false
     }
 
-    private fun talk() {
+    private fun talk(youtube: Boolean = false) {
+        youtubeMode = youtube
         if (!micAllowed(REQUEST_MIC_TALK)) return
         if (!jarvis.available) {
             toast("Reconhecimento de voz indisponível (instale ou atualize o app Google)")
             return
         }
         withProjector {
-            showAssistant(OrbView.Mode.LISTENING, "Ouvindo…", "Fale agora")
+            showAssistant(OrbView.Mode.LISTENING, if (youtube) "YouTube: ouvindo…" else "Ouvindo…",
+                if (youtube) "Fale o que quer ver" else "Fale agora")
             jarvis.listenOnce()
         }
     }
@@ -323,9 +341,33 @@ class MainActivity : Activity() {
         }
     }
 
+    /** Robô aceso e pulsando = assistente ouvindo; apagado = desligado. */
     private fun updateJarvisButton() {
-        jarvisButton.text = if (jarvis.continuous) "${jarvis.name}: ouvindo ●" else "${jarvis.name}: desligado"
-        jarvisButton.setTextColor(if (jarvis.continuous) 0xFF7CFFB2.toInt() else 0xFFFFFFFF.toInt())
+        val on = jarvis.continuous
+        jarvisButton.setBackgroundResource(if (on) R.drawable.robot_on else R.drawable.robot_off)
+        jarvisButton.imageAlpha = if (on) 255 else 150
+        jarvisButton.contentDescription = if (on) "${jarvis.name} ouvindo: toque para desligar" else "${jarvis.name} desligado: toque para ligar"
+        robotPulse?.cancel()
+        robotPulse = null
+        if (on) {
+            robotGlow.visibility = View.VISIBLE
+            robotGlow.alpha = 1f
+            robotPulse = android.animation.AnimatorSet().apply {
+                val sx = android.animation.ObjectAnimator.ofFloat(robotGlow, View.SCALE_X, 0.8f, 1.18f)
+                val sy = android.animation.ObjectAnimator.ofFloat(robotGlow, View.SCALE_Y, 0.8f, 1.18f)
+                listOf(sx, sy).forEach {
+                    it.repeatCount = android.animation.ValueAnimator.INFINITE
+                    it.repeatMode = android.animation.ValueAnimator.REVERSE
+                    it.duration = 900
+                }
+                playTogether(sx, sy)
+                start()
+            }
+            jarvisButton.animate().rotationBy(360f).setDuration(500)
+                .setInterpolator(android.view.animation.OvershootInterpolator()).start()
+        } else {
+            robotGlow.visibility = View.INVISIBLE
+        }
     }
 
     private fun applyWake(name: String) {
@@ -336,6 +378,7 @@ class MainActivity : Activity() {
     }
 
     private fun say(text: String, retried: Boolean = false) {
+        if (!retried && localCommand(text)) return
         jarvis.pause()
         showAssistant(OrbView.Mode.WORKING, "Fazendo…", "“$text”")
         voiceReply.text = "“$text”"
@@ -494,6 +537,8 @@ class MainActivity : Activity() {
             "Testar a conexão",
             "Versão do app: v${BuildConfig.VERSION_CODE} · procurar atualização",
             "Liberar este celular de novo",
+            "Parear o Bluetooth do projetor de novo",
+            "O que mudou nesta versão",
         )
         AlertDialog.Builder(this)
             .setTitle("Configurações")
@@ -511,6 +556,8 @@ class MainActivity : Activity() {
                         Net.token = null
                         withProjector { toast("Celular liberado ✓") }
                     }
+                    7 -> pickDevice()
+                    8 -> showWhatsNew(force = true)
                 }
             }
             .setNegativeButton("Fechar", null)
@@ -598,13 +645,12 @@ class MainActivity : Activity() {
         val text = when (Hid.state) {
             Hid.State.OFF -> "Bluetooth desligado ou iniciando…"
             Hid.State.UNSUPPORTED -> "Este celular não permite ser controle Bluetooth"
-            Hid.State.READY -> "Pronto · toque em Conectar"
+            Hid.State.READY -> "Bluetooth desconectado · toque aqui para conectar"
             Hid.State.CONNECTING -> "Conectando…"
             Hid.State.CONNECTED -> "● Conectado a ${Hid.host?.name ?: "projetor"}"
         }
         status.text = text
         status.setTextColor(if (Hid.state == Hid.State.CONNECTED) 0xFF7CFFB2.toInt() else 0xB3FFFFFF.toInt())
-        connectButton.text = if (Hid.state == Hid.State.CONNECTED) "Trocar" else "Conectar"
     }
 
     // ---------- Escolher o projetor ----------
@@ -679,7 +725,7 @@ class MainActivity : Activity() {
             .setMessage(
                 "1. No projetor, abra a HY320 Home › Configurações › Controle pelo celular.\n" +
                     "   Isso deixa o projetor visível por alguns minutos.\n\n" +
-                    "2. Aqui no celular, toque em Conectar de novo e escolha o projetor.\n\n" +
+                    "2. Aqui no celular, toque no texto embaixo de \"HY320 Controle\" e escolha o projetor.\n\n" +
                     "3. Confirme o código que aparecer nos dois aparelhos.\n\n" +
                     "Depois da primeira vez, o celular se conecta sozinho ao abrir este app."
             )
@@ -696,11 +742,13 @@ class MainActivity : Activity() {
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     v.isPressed = true
+                    pressAnim(v, true)
                     v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
                     if (Hid.state == Hid.State.CONNECTED) down() else notConnected()
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     v.isPressed = false
+                    pressAnim(v, false)
                     if (Hid.state == Hid.State.CONNECTED) up()
                 }
             }
@@ -734,11 +782,66 @@ class MainActivity : Activity() {
         return super.onKeyDown(keyCode, event)
     }
 
+    /** Animação de toque: o botão afunda e volta com mola. */
+    private fun pressAnim(v: View, down: Boolean) {
+        if (down) {
+            v.animate().scaleX(0.88f).scaleY(0.88f).setDuration(70).setInterpolator(null).start()
+        } else {
+            v.animate().scaleX(1f).scaleY(1f).setDuration(320)
+                .setInterpolator(android.view.animation.OvershootInterpolator(3.2f)).start()
+        }
+    }
+
+    private fun springy(v: View) {
+        v.setOnTouchListener { view, e ->
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    pressAnim(view, true)
+                    view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> pressAnim(view, false)
+            }
+            false // deixa o clique normal acontecer
+        }
+    }
+
+    // ---------- Mouse ----------
+
+    private fun setupMouse() {
+        val pad = findViewById<TouchpadView>(R.id.touchpad)
+        val bar = findViewById<android.widget.SeekBar>(R.id.dpi)
+        val label = findViewById<TextView>(R.id.dpiLabel)
+        fun apply(level: Int) {
+            pad.speed = 0.6f + level * 0.45f // de 0,6× (preciso) até 4,6× (rápido)
+            label.text = "Sensib. ${level + 1}"
+        }
+        bar.progress = prefs.getInt("dpi", 3)
+        apply(bar.progress)
+        bar.setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(s: android.widget.SeekBar, value: Int, fromUser: Boolean) {
+                apply(value)
+                if (fromUser) s.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            }
+            override fun onStartTrackingTouch(s: android.widget.SeekBar) = Unit
+            override fun onStopTrackingTouch(s: android.widget.SeekBar) {
+                prefs.edit().putInt("dpi", s.progress).apply()
+            }
+        })
+        hold(R.id.zoomIn, { Hid.zoom(1) }, {})
+        hold(R.id.zoomOut, { Hid.zoom(-1) }, {})
+    }
+
     private fun toggleMouse() {
         mouseMode = !mouseMode
-        findViewById<View>(R.id.dpad).visibility = if (mouseMode) View.GONE else View.VISIBLE
-        findViewById<View>(R.id.touchpad).visibility = if (mouseMode) View.VISIBLE else View.GONE
-        findViewById<View>(R.id.padHint).visibility = if (mouseMode) View.VISIBLE else View.GONE
+        val show = findViewById<View>(if (mouseMode) R.id.mousePanel else R.id.dpad)
+        val hide = findViewById<View>(if (mouseMode) R.id.dpad else R.id.mousePanel)
+        hide.visibility = View.GONE
+        show.visibility = View.VISIBLE
+        show.alpha = 0f
+        show.scaleX = 0.92f
+        show.scaleY = 0.92f
+        show.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(260)
+            .setInterpolator(android.view.animation.OvershootInterpolator(1.5f)).start()
         findViewById<ImageButton>(R.id.mode).setImageResource(if (mouseMode) R.drawable.ic_dpad else R.drawable.ic_mouse)
         findViewById<TextView>(R.id.modeLabel).text = if (mouseMode) "Setas" else "Mouse"
     }
@@ -784,6 +887,119 @@ class MainActivity : Activity() {
                 false
             }
         }
+    }
+
+    // ---------- Dentro dos apps (pelo Bluetooth) ----------
+
+    /**
+     * "Assistir mais tarde" no YouTube: segura o OK sobre o vídeo em destaque (abre o menu),
+     * desce uma opção ("Salvar em Assistir mais tarde") e aperta OK.
+     */
+    private fun watchLater() {
+        if (Hid.state != Hid.State.CONNECTED) {
+            failAssistant("Ligue o Bluetooth do controle (toque no texto do topo) para eu mexer dentro do YouTube")
+            return
+        }
+        showAssistant(OrbView.Mode.WORKING, "Fazendo…", "Salvando o vídeo em destaque em Assistir mais tarde")
+        val steps = listOf<Pair<Long, () -> Unit>>(
+            0L to { Hid.keyDown(Hid.KEY_ENTER) },   // segura o OK…
+            1500L to { Hid.keyUp() },                // …por 1,5 s: abre o menu do vídeo
+            2400L to { Hid.tap(Hid.KEY_DOWN) },      // desce para "Salvar em Assistir mais tarde"
+            2900L to { Hid.tap(Hid.KEY_ENTER) },     // confirma
+        )
+        steps.forEach { (at, action) -> ui.postDelayed(action, at) }
+        ui.postDelayed({
+            showAssistant(OrbView.Mode.DONE, "Concluído ✓", "Salvo em Assistir mais tarde")
+            hideLater()
+            if (ttsReady) tts?.speak("Salvo em assistir mais tarde", TextToSpeech.QUEUE_FLUSH, null, "l")
+        }, 3200)
+    }
+
+    private fun plain(text: String): String =
+        java.text.Normalizer.normalize(text.lowercase(Locale.ROOT), java.text.Normalizer.Form.NFD)
+            .replace(Regex("\\p{M}+"), "").replace(Regex("[^a-z0-9 ]"), " ").replace(Regex("\\s+"), " ").trim()
+
+    /**
+     * Comandos que mexem no que está NA TELA (dentro do YouTube, Netflix…): só pelo Bluetooth,
+     * porque o Android não deixa o projetor apertar teclas dentro de outros apps.
+     */
+    private fun localCommand(original: String): Boolean {
+        val name = plain(jarvis.name)
+        var t = plain(original)
+        listOf(name, "jarvis", "jarves", "jarbas", "javis").forEach { t = t.replace(Regex("\\b$it\\b"), " ") }
+        t = t.replace(Regex("\\b(por favor|ai|pra mim|para mim)\\b"), " ").replace(Regex("\\s+"), " ").trim()
+
+        if (Regex("assistir (mais )?tarde|ver (mais )?tarde|ver depois|assistir depois").containsMatchIn(t)) {
+            watchLater()
+            return true
+        }
+        val numbers = listOf("uma", "duas", "tres", "quatro", "cinco", "seis", "sete", "oito", "nove", "dez")
+        val times = Regex("\\s*\\b(\\d+|${numbers.joinToString("|")}) vez(es)?$").find(t)
+        val count = times?.groupValues?.get(1)?.let { it.toIntOrNull() ?: (numbers.indexOf(it) + 1) }?.coerceIn(1, 15) ?: 1
+        if (times != null) t = t.substring(0, times.range.first).trim()
+        // Só frases que são SÓ a direção (assim "sobe o volume" continua indo para o projetor).
+        val dir = t.replace(Regex("^(vai |seta )?(pra |para )?(a |o )?"), "")
+        val key = when (dir) {
+            "cima", "sobe", "subir" -> Hid.KEY_UP
+            "baixo", "desce", "descer" -> Hid.KEY_DOWN
+            "esquerda" -> Hid.KEY_LEFT
+            "direita" -> Hid.KEY_RIGHT
+            "ok", "okay", "selecionar", "seleciona", "confirmar", "confirma", "clicar", "clica", "entrar", "enter" -> Hid.KEY_ENTER
+            else -> 0
+        }
+        val back = Regex("^(voltar|volta|retornar)$").matches(t)
+        if (key == 0 && !back) return false
+        if (Hid.state != Hid.State.CONNECTED) {
+            failAssistant("Para mexer dentro do app, ligue o Bluetooth do controle (toque no texto do topo)")
+            return true
+        }
+        if (back) {
+            Hid.consumerDown(Hid.BACK)
+            Hid.consumerUp()
+        } else {
+            repeat(count) { i -> ui.postDelayed({ Hid.tap(key) }, i * 180L) }
+        }
+        showAssistant(OrbView.Mode.DONE, "Concluído ✓", "“$original”")
+        hideLater(1800)
+        return true
+    }
+
+    /** Microfone do YouTube: o que você falar vira pesquisa no YouTube do projetor. */
+    private fun searchYoutube(text: String, retried: Boolean = false) {
+        showAssistant(OrbView.Mode.WORKING, "Pesquisando no YouTube…", "“$text”")
+        Net.call("/api/cmd", JSONObject().put("action", "search_youtube").put("value", text)) { code, json ->
+            when {
+                code == 401 && !retried -> { Net.token = null; withProjector { searchYoutube(text, true) } }
+                code == 0 && !retried -> { Net.base = null; withProjector { searchYoutube(text, true) } }
+                else -> {
+                    val ok = json.optBoolean("ok")
+                    val message = json.optString("message").ifBlank { "O projetor não respondeu" }
+                    showAssistant(if (ok) OrbView.Mode.DONE else OrbView.Mode.ERROR, if (ok) "Concluído ✓" else "Não consegui", message)
+                    voiceReply.text = message
+                    hideLater()
+                }
+            }
+        }
+    }
+
+    // ---------- Novidades ----------
+
+    /** Depois de atualizar, mostra uma vez o que mudou (texto gravado no app na hora da publicação). */
+    private fun showWhatsNew(force: Boolean = false) {
+        val v = BuildConfig.VERSION_CODE
+        val seen = prefs.getInt("seenVersion", 0)
+        prefs.edit().putInt("seenVersion", v).apply()
+        if (!force && (seen == 0 || seen >= v)) return
+        val notes = try {
+            assets.open("notes.txt").bufferedReader().use { it.readText() }.trim()
+        } catch (e: Exception) {
+            ""
+        }.ifBlank { "Melhorias e correções." }
+        AlertDialog.Builder(this)
+            .setTitle("🎉 App atualizado para a v$v")
+            .setMessage(notes)
+            .setPositiveButton("Legal!", null)
+            .show()
     }
 
     // ---------- Utilidades ----------

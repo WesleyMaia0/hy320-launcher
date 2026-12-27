@@ -57,6 +57,7 @@ object Hid {
     const val KEY_DOWN = 0x51
     const val KEY_UP = 0x52
     private const val SHIFT = 0x02
+    private const val CTRL = 0x01
 
     private val DESCRIPTOR = bytes(
         // Teclado (ID 1): modificadores + 6 teclas
@@ -224,6 +225,19 @@ object Hid {
     fun click() {
         mouse(0, 0, 1)
         mouse(0, 0, 0)
+    }
+
+    /** Botão direito do mouse: no Android funciona como Voltar. */
+    fun rightClick() {
+        mouse(0, 0, 2)
+        mouse(0, 0, 0)
+    }
+
+    /** Zoom: segura Ctrl e gira a rodinha (aproxima no navegador e nos apps que aceitam). */
+    fun zoom(steps: Int) {
+        keyDown(0, CTRL)
+        mouse(0, 0, wheel = steps)
+        keyUp()
     }
 
     /** Digita um texto no projetor (teclado americano; acentos viram a letra sem acento). */

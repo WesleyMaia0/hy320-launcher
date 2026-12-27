@@ -128,7 +128,7 @@ class RemoteService : Service() {
         } catch (e: Exception) {
             JSONObject()
         }
-        val token = r.headers["x-token"] ?: r.query["t"]
+        val token = r.headers["x-token"]?.takeIf { it.isNotBlank() } ?: r.query["t"]
         val device = RemoteAccess.check(this, token)
 
         // Rotas abertas: informações e pareamento.
@@ -144,6 +144,8 @@ class RemoteService : Service() {
                 put("address", address(this@RemoteService) ?: "")
                 put("cloud", RelayClient.link(this@RemoteService))
                 put("room", RelayClient.room(this@RemoteService))
+                put("cloudOnline", cloudConnected)
+                put("notes", notes())
                 if (device != null) put("volume", commands.volumePercent())
             })
             "/api/pair/start" -> {
@@ -238,6 +240,13 @@ class RemoteService : Service() {
             while (value == null && System.currentTimeMillis() < until) lock.wait(200)
         }
         return value?.getOrThrow() ?: throw IllegalStateException("tempo esgotado")
+    }
+
+    /** "O que mudou" desta versão: gravado dentro do app pelo GitHub na hora de publicar. */
+    private fun notes(): String = try {
+        assets.open("notes.txt").bufferedReader().use { it.readText() }.trim()
+    } catch (e: Exception) {
+        ""
     }
 
     private fun ok(json: JSONObject) = HttpServer.Response.json(200, json.put("ok", true).toString())

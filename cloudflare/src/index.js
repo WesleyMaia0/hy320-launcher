@@ -144,19 +144,32 @@ async function sha256(text) {
 }
 
 const STYLE = `
-  *{box-sizing:border-box} body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;
-  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:#fff;
-  background:linear-gradient(180deg,#2A0B5E 0%,#14062E 45%,#0A0414 100%);padding:24px}
-  .card{width:100%;max-width:420px;background:rgba(34,16,71,.85);border:1px solid rgba(155,77,255,.35);border-radius:26px;padding:28px;text-align:center}
-  h1{margin:0 0 6px;font-size:26px} p{color:rgba(255,255,255,.75);line-height:1.45}
-  input{width:100%;font-size:26px;letter-spacing:.25em;text-align:center;text-transform:uppercase;color:#fff;background:#2E1463;
-  border:2px solid rgba(155,77,255,.5);border-radius:18px;padding:14px;outline:none;margin-top:8px}
-  input:focus{border-color:#B26BFF} button{width:100%;margin-top:12px;font-size:17px;font-weight:700;color:#fff;border:0;border-radius:18px;padding:15px;
-  background:linear-gradient(90deg,#9B4DFF,#3D6BFF);cursor:pointer} .orb{width:64px;height:64px;border-radius:50%;margin:0 auto 14px;
-  background:radial-gradient(circle at 35% 30%,#fff 0,#B26BFF 35%,#3D6BFF 100%);box-shadow:0 0 30px #9B4DFF}`;
+  *{box-sizing:border-box} body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;overflow:hidden;
+  font-family:'Segoe UI Variable Text','Segoe UI',-apple-system,BlinkMacSystemFont,Roboto,sans-serif;color:#ecebf5;background:#0b0a12;padding:24px}
+  body::before{content:'';position:fixed;inset:-30%;z-index:-1;background:radial-gradient(circle at 20% 20%,rgba(124,58,237,.3),transparent 40%),
+  radial-gradient(circle at 80% 70%,rgba(37,99,235,.22),transparent 45%),radial-gradient(circle at 60% 10%,rgba(244,114,182,.12),transparent 35%);
+  animation:respira 14s ease-in-out infinite alternate}
+  @keyframes respira{to{transform:translate(6%,-4%) rotate(8deg)}}
+  .card{position:relative;width:100%;max-width:420px;background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.09);border-radius:26px;
+  padding:30px 26px;text-align:center;backdrop-filter:blur(18px);animation:entra .6s cubic-bezier(.2,.9,.25,1) both;overflow:hidden}
+  .card::after{content:'';position:absolute;left:0;right:0;top:0;height:1px;background:linear-gradient(90deg,transparent,#a78bfa,#60a5fa,#f472b6,transparent);
+  background-size:200% 100%;animation:luz 8s linear infinite}
+  @keyframes luz{to{background-position:-200% 0}} @keyframes entra{from{opacity:0;transform:translateY(16px) scale(.97)}}
+  h1{margin:0 0 6px;font-size:26px} p{color:#9a97b3;line-height:1.45}
+  input{width:100%;font-size:26px;letter-spacing:.25em;text-align:center;text-transform:uppercase;color:#fff;background:rgba(0,0,0,.28);
+  border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:14px;outline:none;margin-top:8px;transition:border-color .2s,box-shadow .3s}
+  input:focus{border-color:rgba(167,139,250,.65);box-shadow:0 0 0 4px rgba(167,139,250,.13)}
+  button{width:100%;margin-top:12px;font-size:17px;font-weight:700;color:#fff;border:0;border-radius:18px;padding:15px;
+  background:linear-gradient(135deg,#8b5cf6,#2563eb);box-shadow:0 8px 24px rgba(124,58,237,.4);cursor:pointer;transition:transform .35s cubic-bezier(.34,1.56,.64,1)}
+  button:active{transform:scale(.94);transition-duration:.08s}
+  .orb{position:relative;width:70px;height:70px;border-radius:50%;margin:0 auto 16px;
+  background:radial-gradient(circle at 35% 30%,#fff 0,#a78bfa 35%,#2563eb 100%);box-shadow:0 0 34px #8b5cf6;animation:orb 2.4s ease-in-out infinite}
+  .orb::after{content:'';position:absolute;inset:-6px;border-radius:50%;border:3px solid transparent;border-top-color:#60a5fa;border-right-color:#a78bfa;animation:gira 1.4s linear infinite}
+  @keyframes orb{50%{transform:scale(.9)}} @keyframes gira{to{transform:rotate(360deg)}}
+  #m{color:#fda4af;min-height:20px}`;
 
 const LANDING = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#2A0B5E">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b0a12">
 <title>HY320 Controle</title><style>${STYLE}</style></head><body><div class="card">
 <div class="orb"></div><h1>HY320 Controle</h1>
 <p>Digite o código do projetor. Ele aparece na tela inicial do projetor, ao lado da versão.</p>
@@ -176,10 +189,10 @@ document.getElementById('c').addEventListener('keydown', (e) => { if (e.key === 
 </script></body></html>`;
 
 const OFFLINE = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#2A0B5E">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b0a12">
 <title>HY320 Controle</title><style>${STYLE}</style></head><body><div class="card">
 <div class="orb" style="filter:grayscale(1)"></div><h1>Projetor desligado</h1>
 <p>O projetor não está conectado agora. Ligue o projetor (com internet) e abra a HY320 Home.</p>
 <button onclick="location.reload()">Tentar de novo</button>
-<p><a href="/#trocar" style="color:#B26BFF" onclick="localStorage.removeItem('hy320.room')">Usar outro código</a></p>
+<p><a href="/#trocar" style="color:#a78bfa" onclick="localStorage.removeItem('hy320.room')">Usar outro código</a></p>
 </div><script>setTimeout(() => location.reload(), 15000)</script></body></html>`;

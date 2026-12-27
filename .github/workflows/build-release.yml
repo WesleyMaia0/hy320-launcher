@@ -44,6 +44,15 @@ jobs:
           echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.p12"
           echo "KEYSTORE_PATH=$RUNNER_TEMP/release.p12" >> "$GITHUB_ENV"
 
+      # O "o que mudou" vai dentro dos dois apps: o site e o app do celular mostram depois de atualizar.
+      - name: Gravar novidades dentro dos apps
+        env:
+          NOTES: ${{ github.event.head_commit.message }}
+        run: |
+          mkdir -p app/src/main/assets controle/src/main/assets
+          printf '%s\n' "${NOTES:-Melhorias e correções.}" | grep -vi '^co-authored-by:' > app/src/main/assets/notes.txt || true
+          cp app/src/main/assets/notes.txt controle/src/main/assets/notes.txt
+
       - name: Compilar APK
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
