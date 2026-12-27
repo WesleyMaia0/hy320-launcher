@@ -1,0 +1,169 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:paddingStart="16dp"
+    android:paddingTop="20dp"
+    android:paddingEnd="16dp"
+    android:paddingBottom="16dp">
+
+    <!-- Topo: nome, status da conexão e botões -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="HY320 Controle"
+                android:textColor="#FFFFFF"
+                android:textSize="22sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/status"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:textColor="#B3FFFFFF"
+                android:textSize="13sp" />
+        </LinearLayout>
+
+        <ImageButton
+            android:id="@+id/btnPower"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_marginEnd="10dp"
+            android:background="@drawable/btn_round"
+            android:contentDescription="Ligar/desligar"
+            android:padding="12dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_power" />
+
+        <TextView
+            android:id="@+id/btnConnect"
+            android:layout_width="wrap_content"
+            android:layout_height="48dp"
+            android:background="@drawable/btn_pill"
+            android:gravity="center"
+            android:paddingStart="18dp"
+            android:paddingEnd="18dp"
+            android:text="Conectar"
+            android:textColor="#FFFFFF"
+            android:textSize="15sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+
+    <!-- Centro: setas + OK, ou touchpad (mouse) -->
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginTop="12dp"
+        android:layout_marginBottom="12dp"
+        android:layout_weight="1">
+
+        <FrameLayout
+            android:id="@+id/dpad"
+            android:layout_width="300dp"
+            android:layout_height="300dp"
+            android:layout_gravity="center"
+            android:background="@drawable/dpad_bg">
+
+            <ImageView android:id="@+id/up" style="@style/Arrow" android:layout_gravity="top|center_horizontal" android:contentDescription="Cima" android:src="@drawable/ic_up" />
+            <ImageView android:id="@+id/down" style="@style/Arrow" android:layout_gravity="bottom|center_horizontal" android:contentDescription="Baixo" android:src="@drawable/ic_down" />
+            <ImageView android:id="@+id/left" style="@style/Arrow" android:layout_gravity="start|center_vertical" android:contentDescription="Esquerda" android:src="@drawable/ic_left" />
+            <ImageView android:id="@+id/right" style="@style/Arrow" android:layout_gravity="end|center_vertical" android:contentDescription="Direita" android:src="@drawable/ic_right" />
+
+            <TextView
+                android:id="@+id/ok"
+                android:layout_width="112dp"
+                android:layout_height="112dp"
+                android:layout_gravity="center"
+                android:background="@drawable/ok_key"
+                android:elevation="6dp"
+                android:gravity="center"
+                android:text="OK"
+                android:textColor="#FFFFFF"
+                android:textSize="26sp"
+                android:textStyle="bold" />
+        </FrameLayout>
+
+        <com.hy320.controle.TouchpadView
+            android:id="@+id/touchpad"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@drawable/pad_bg"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/padHint"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:gravity="center"
+            android:text="Deslize para mover o cursor\nToque para clicar · dois dedos para rolar"
+            android:textColor="#80FFFFFF"
+            android:textSize="14sp"
+            android:visibility="gone" />
+    </FrameLayout>
+
+    <!-- Campo de digitação (aparece com o botão Teclado) -->
+    <EditText
+        android:id="@+id/typeField"
+        android:layout_width="match_parent"
+        android:layout_height="52dp"
+        android:layout_marginBottom="12dp"
+        android:background="@drawable/field_bg"
+        android:hint="Digite aqui: vai direto para o projetor"
+        android:imeOptions="actionSend|flagNoExtractUi"
+        android:importantForAutofill="no"
+        android:inputType="text|textNoSuggestions|textVisiblePassword"
+        android:paddingStart="20dp"
+        android:paddingEnd="20dp"
+        android:textColor="#FFFFFF"
+        android:textColorHint="#80FFFFFF"
+        android:textSize="16sp"
+        android:visibility="gone" />
+
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+        <ImageButton android:id="@+id/back" style="@style/Key" android:contentDescription="Voltar" android:src="@drawable/ic_back" />
+        <ImageButton android:id="@+id/home" style="@style/Key" android:contentDescription="Início" android:src="@drawable/ic_home" />
+        <ImageButton android:id="@+id/menu" style="@style/Key" android:contentDescription="Menu" android:src="@drawable/ic_menu" />
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+        <TextView style="@style/KeyLabel" android:text="Voltar" />
+        <TextView style="@style/KeyLabel" android:text="Início" />
+        <TextView style="@style/KeyLabel" android:text="Menu" />
+    </LinearLayout>
+
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:orientation="horizontal">
+        <ImageButton android:id="@+id/volDown" style="@style/Key" android:contentDescription="Volume menos" android:src="@drawable/ic_vol_down" />
+        <ImageButton android:id="@+id/mute" style="@style/Key" android:contentDescription="Mudo" android:src="@drawable/ic_mute" />
+        <ImageButton android:id="@+id/volUp" style="@style/Key" android:contentDescription="Volume mais" android:src="@drawable/ic_vol_up" />
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+        <TextView style="@style/KeyLabel" android:text="Vol −" />
+        <TextView style="@style/KeyLabel" android:text="Mudo" />
+        <TextView style="@style/KeyLabel" android:text="Vol +" />
+    </LinearLayout>
+
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:orientation="horizontal">
+        <ImageButton android:id="@+id/play" style="@style/Key" android:contentDescription="Play e pausa" android:src="@drawable/ic_play" />
+        <ImageButton android:id="@+id/keyboard" style="@style/Key" android:contentDescription="Teclado" android:src="@drawable/ic_keyboard" />
+        <ImageButton android:id="@+id/mode" style="@style/Key" android:contentDescription="Mouse ou setas" android:src="@drawable/ic_mouse" />
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+        <TextView style="@style/KeyLabel" android:text="Play/Pausa" />
+        <TextView style="@style/KeyLabel" android:text="Teclado" />
+        <TextView android:id="@+id/modeLabel" style="@style/KeyLabel" android:text="Mouse" />
+    </LinearLayout>
+</LinearLayout>

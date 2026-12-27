@@ -1,6 +1,8 @@
 package com.hy320.launcher
 
 import android.app.Activity
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.os.Build
 import android.os.Bundle
@@ -48,6 +50,9 @@ class SettingsActivity : Activity() {
                 if (HomeGuardService.isEnabled(this)) "Ativo ✓ a tela antiga não aparece mais"
                 else "Desligado: toque para ativar"
             }) { openGuardSetup() },
+            Tile(R.drawable.ic_bluetooth, "Controle pelo celular", { "App HY320 Controle no celular Android" }) {
+                showPhoneRemote()
+            },
             Tile(R.drawable.ic_photo, "Protetor de tela", { screensaverSummary() }) { showScreensaverMenu() },
             Tile(R.drawable.ic_wifi, "Wi-Fi", { wifiSummary() }) { open(Settings.ACTION_WIFI_SETTINGS) },
             Tile(R.drawable.ic_bluetooth, "Bluetooth", { "Controles, fones e caixas de som" }) {
@@ -155,9 +160,55 @@ class SettingsActivity : Activity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQUEST_BT && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+            makeVisible()
+        }
         if (requestCode == REQUEST_PHOTOS) {
             photoCount = -1
             refreshTiles()
+        }
+    }
+
+    // ---------- Controle pelo celular ----------
+
+    private fun showPhoneRemote() {
+        AppMenu.show(
+            this, "Controle pelo celular", getDrawable(R.drawable.ic_bluetooth),
+            listOf(
+                AppMenu.Option("Deixar o projetor visível para parear") { makeVisible() },
+                AppMenu.Option("Como instalar no celular") {
+                    android.app.AlertDialog.Builder(this)
+                        .setTitle("HY320 Controle")
+                        .setMessage(
+                            "No celular Android, abra o navegador e baixe:\n\n$REMOTE_URL\n\n" +
+                                "Instale, abra o app e toque em Conectar. Aqui no projetor, use " +
+                                "\"Deixar o projetor visível\" e confirme o código nos dois aparelhos."
+                        )
+                        .setPositiveButton("OK", null)
+                        .show()
+                },
+                AppMenu.Option("Abrir Bluetooth do projetor") { open(Settings.ACTION_BLUETOOTH_SETTINGS) },
+            ),
+        )
+    }
+
+    /** Deixa o projetor visível por 5 minutos para o celular encontrar e parear. */
+    private fun makeVisible() {
+        if (checkSelfPermission(android.Manifest.permission.BLUETOOTH_ADVERTISE) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(android.Manifest.permission.BLUETOOTH_ADVERTISE), REQUEST_BT)
+            return
+        }
+        try {
+            @Suppress("DEPRECATION")
+            startActivityForResult(
+                Intent(android.bluetooth.BluetoothAdapter.ACTION_REQUEST_DISCOVERABLE)
+                    .putExtra(android.bluetooth.BluetoothAdapter.EXTRA_DISCOVERABLE_DURATION, 300),
+                REQUEST_BT,
+            )
+            Actions.toast(this, "Agora toque em Conectar no app do celular")
+        } catch (e: Exception) {
+            Actions.toast(this, "Abra o Bluetooth e deixe na tela de parear")
+            open(Settings.ACTION_BLUETOOTH_SETTINGS)
         }
     }
 
@@ -221,6 +272,8 @@ class SettingsActivity : Activity() {
 
     private companion object {
         const val REQUEST_PHOTOS = 31
+        const val REQUEST_BT = 32
+        const val REMOTE_URL = "github.com/WesleyMaia0/hy320-launcher/releases/latest/download/HY320-Controle.apk"
         val PICTURE = Regex("keystone|trapez|imagem|picture", RegexOption.IGNORE_CASE)
     }
 }

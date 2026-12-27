@@ -49,13 +49,15 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: gradle :app:assembleRelease --no-daemon --stacktrace
+        run: gradle :app:assembleRelease :controle:assembleRelease --no-daemon --stacktrace
 
       - name: Nomear APK e gerar version.json
         env:
           NOTES: ${{ github.event.head_commit.message }}
         run: |
           cp app/build/outputs/apk/release/app-release.apk "HY320-Launcher-v${VERSION_CODE}.apk"
+          # App do celular: nome fixo, para o link de download nunca mudar.
+          cp controle/build/outputs/apk/release/controle-release.apk HY320-Controle.apk
           # "O que mudou" = mensagem do commit, sem as linhas de coautoria.
           CLEAN=$(printf '%s\n' "${NOTES:-Melhorias e correções.}" | grep -vi '^co-authored-by:' || true)
           printf '%s\n' "$CLEAN" > notes.txt
@@ -66,7 +68,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: HY320-Launcher-v${{ github.run_number }}
-          path: HY320-Launcher-v${{ github.run_number }}.apk
+          path: |
+            HY320-Launcher-v${{ github.run_number }}.apk
+            HY320-Controle.apk
 
       # O projetor lê o version.json do Release mais recente e se atualiza sozinho.
       - name: Publicar Release
@@ -74,6 +78,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "v${VERSION_CODE}" "HY320-Launcher-v${VERSION_CODE}.apk" version.json \
+          gh release create "v${VERSION_CODE}" "HY320-Launcher-v${VERSION_CODE}.apk" HY320-Controle.apk version.json \
             --title "Versão ${VERSION_CODE}" \
             --notes-file notes.txt
