@@ -51,7 +51,8 @@ class SettingsActivity : Activity() {
                 else "Desligado: toque para ativar"
             }) { openGuardSetup() },
             Tile(R.drawable.ic_wifi, "Controle pelo site e voz", {
-                com.hy320.launcher.remote.RemoteService.address(this)?.removePrefix("http://") ?: "Conecte o Wi-Fi"
+                val link = com.hy320.launcher.remote.RelayClient.link(this).removePrefix("https://")
+                if (com.hy320.launcher.remote.RemoteService.cloudConnected) "$link ✓" else "$link (conectando…)"
             }) { showWebRemote() },
             Tile(R.drawable.ic_bluetooth, "Controle pelo celular", { "App HY320 Controle no celular Android" }) {
                 showPhoneRemote()
@@ -184,9 +185,13 @@ class SettingsActivity : Activity() {
                     .setTitle("Controle pelo site")
                     .setMessage(
                         if (address == null) "Conecte o projetor ao Wi-Fi primeiro." else
-                            "No iPhone (Safari) ou no computador, no mesmo Wi-Fi, abra:\n\n$address\n\n" +
-                                "Na primeira vez, toque em \"Mostrar código no projetor\" e digite o código que aparecer aqui.\n\n" +
-                                "No iPhone: Compartilhar › Adicionar à Tela de Início, para virar um app."
+                            "No iPhone, no computador ou no celular, abra (funciona de qualquer lugar):\n\n" +
+                                "${com.hy320.launcher.remote.RelayClient.link(this)}\n\n" +
+                                "Ou entre em ${com.hy320.launcher.remote.RelayClient.HOST} e digite o código " +
+                                "${com.hy320.launcher.remote.RelayClient.room(this)}.\n\n" +
+                                "Na primeira vez, toque em \"Mostrar código no projetor\" e digite o código de 4 números que aparecer aqui.\n\n" +
+                                "No iPhone: Compartilhar › Adicionar à Tela de Início, para virar um app.\n\n" +
+                                "Na mesma rede também funciona: $address"
                     )
                     .setPositiveButton("OK", null)
                     .show()

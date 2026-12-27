@@ -14,3 +14,7 @@ captures/
 
 # Ferramentas locais (ADB, APKs para pendrive)
 ferramentas/
+
+# Cloudflare (gerado pelo wrangler)
+cloudflare/.wrangler/
+cloudflare/node_modules/

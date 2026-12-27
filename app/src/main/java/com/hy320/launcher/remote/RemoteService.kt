@@ -30,6 +30,7 @@ import java.net.Inet4Address
 class RemoteService : Service() {
 
     private lateinit var server: HttpServer
+    private var relay: RelayClient? = null
     private lateinit var commands: RemoteCommands
     private lateinit var voice: VoiceCommands
     private val main = Handler(Looper.getMainLooper())
@@ -49,6 +50,9 @@ class RemoteService : Service() {
         server = HttpServer(PORT, ::handle)
         server.start()
         announce()
+        // Site no Cloudflare: o projetor se conecta sozinho (https, link fixo).
+        relay = RelayClient(this, ::handle).also { it.start() }
+        instance = this
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -61,6 +65,8 @@ class RemoteService : Service() {
     }
 
     override fun onDestroy() {
+        relay?.stop()
+        if (instance === this) instance = null
         server.stop()
         nsdListener?.let { try { nsd?.unregisterService(it) } catch (e: Exception) {} }
         super.onDestroy()
@@ -136,6 +142,8 @@ class RemoteService : Service() {
                 put("isHome", DefaultHome.isDefault(this@RemoteService))
                 put("wake", RemoteAccess.wakeWord(this@RemoteService))
                 put("address", address(this@RemoteService) ?: "")
+                put("cloud", RelayClient.link(this@RemoteService))
+                put("room", RelayClient.room(this@RemoteService))
                 if (device != null) put("volume", commands.volumePercent())
             })
             "/api/pair/start" -> {
@@ -278,6 +286,11 @@ class RemoteService : Service() {
         const val ACTION_APPS_CHANGED = "com.hy320.launcher.APPS_CHANGED"
         private const val CHANNEL = "remote"
         private const val NOTIFICATION_ID = 320
+
+        @Volatile private var instance: RemoteService? = null
+
+        /** O projetor está conectado ao site do Cloudflare agora? */
+        val cloudConnected get() = instance?.relay?.connected == true
 
         fun start(context: Context, action: String? = null) {
             try {

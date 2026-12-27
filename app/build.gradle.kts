@@ -69,4 +69,6 @@ android {
 
 dependencies {
     implementation("androidx.recyclerview:recyclerview:1.3.2")
+    // Conexão permanente com o site do controle no Cloudflare.
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
 }

@@ -1,9 +1,9 @@
 {
   "name": "HY320 Controle",
   "short_name": "HY320",
-  "start_url": "/",
+  "start_url": "./",
   "display": "standalone",
   "background_color": "#0A0414",
   "theme_color": "#2A0B5E",
-  "icons": [{ "src": "/icon.png", "sizes": "192x192", "type": "image/png" }]
+  "icons": [{ "src": "icon.png", "sizes": "192x192", "type": "image/png" }]
 }

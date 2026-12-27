@@ -7,8 +7,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="HY320">
-<link rel="manifest" href="/manifest.json">
-<link rel="apple-touch-icon" href="/icon.png">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon.png">
 <title>HY320 Controle</title>
 <style>
   :root {
@@ -125,7 +125,7 @@
 <body>
 <main>
   <div class="top">
-    <img src="/icon.png" alt="">
+    <img src="icon.png" alt="">
     <div>
       <h1>HY320 Controle</h1>
       <div id="status" class="status">Conectando ao projetor…</div>
@@ -261,7 +261,7 @@
 
   async function api(path, data) {
     try {
-      const r = await fetch(path, {
+      const r = await fetch(path.replace(/^\//, ''), {
         method: data ? 'POST' : 'GET',
         headers: { 'Content-Type': 'application/json', 'X-Token': token() },
         body: data ? JSON.stringify(data) : undefined,
@@ -271,7 +271,7 @@
       if (r.status === 401) { localStorage.removeItem(KEY); showPair(); }
       return j;
     } catch (e) {
-      setStatus('Sem conexão com o projetor (mesmo Wi-Fi?)', false);
+      setStatus('Sem conexão com o projetor', false);
       return { ok: false, message: 'Sem conexão com o projetor' };
     }
   }
@@ -412,7 +412,7 @@
   }
   $('gear').onclick = () => {
     $('wakeName').value = wake();
-    $('siteAddr').textContent = info.address || location.origin;
+    $('siteAddr').textContent = info.cloud || (location.origin + location.pathname);
     $('projInfo').textContent = 'HY320 Home v' + info.version + (info.isHome ? ' · tela inicial padrão ✓' : ' · ⚠️ a HY320 Home não é a tela inicial padrão (abrir apps pode falhar)');
     $('settings').classList.remove('hidden');
   };
@@ -500,7 +500,7 @@
       b.className = 'btn app';
       const img = document.createElement('img');
       img.loading = 'lazy';
-      img.src = '/api/icon?pkg=' + encodeURIComponent(a.pkg) + '&t=' + token();
+      img.src = 'api/icon?pkg=' + encodeURIComponent(a.pkg) + '&t=' + token();
       const s = document.createElement('span');
       s.textContent = a.label;
       b.append(img, s);
