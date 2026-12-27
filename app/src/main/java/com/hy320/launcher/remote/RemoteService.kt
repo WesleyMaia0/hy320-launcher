@@ -43,7 +43,7 @@ class RemoteService : Service() {
         super.onCreate()
         startForeground(NOTIFICATION_ID, notification())
         commands = RemoteCommands(this)
-        voice = VoiceCommands(commands)
+        voice = VoiceCommands(commands) { RemoteAccess.wakeWord(this) }
         RemoteAccess.onCodeCreated = { code, name -> main.post { showCode(code, name) } }
         RemoteAccess.onPaired = { main.post { PairActivity.close() } }
         server = HttpServer(PORT, ::handle)
@@ -134,6 +134,8 @@ class RemoteService : Service() {
                 put("owner", device?.owner == true)
                 put("device", device?.name ?: "")
                 put("isHome", DefaultHome.isDefault(this@RemoteService))
+                put("wake", RemoteAccess.wakeWord(this@RemoteService))
+                put("address", address(this@RemoteService) ?: "")
                 if (device != null) put("volume", commands.volumePercent())
             })
             "/api/pair/start" -> {
@@ -160,7 +162,18 @@ class RemoteService : Service() {
             "/api/say" -> {
                 val text = body.optString("text")
                 val res = voice.run(text)
+                // Mostra no projetor também o que o assistente entendeu e fez.
+                val wake = RemoteAccess.wakeWord(this)
+                main.post { Toast.makeText(this, "$wake: ${res.message}", Toast.LENGTH_SHORT).show() }
                 result(res, text)
+            }
+            "/api/settings" -> {
+                val wake = body.optString("wake")
+                if (wake.isNotEmpty() && !RemoteAccess.setWakeWord(this, wake)) {
+                    HttpServer.Response.json(400, "{\"ok\":false,\"message\":\"Use de 2 a 20 letras, sem números\"}")
+                } else {
+                    ok(JSONObject().put("wake", RemoteAccess.wakeWord(this)).put("message", "Agora me chame de ${RemoteAccess.wakeWord(this)}"))
+                }
             }
             "/api/devices" -> {
                 val list = JSONArray()

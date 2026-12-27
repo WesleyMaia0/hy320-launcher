@@ -133,4 +133,14 @@ object RemoteAccess {
     }
 
     fun removeAll(context: Context) = save(context, JSONArray())
+
+    /** Nome do assistente de voz (padrão "Jarvis"), igual no site e no app do celular. */
+    fun wakeWord(context: Context): String = prefs(context).getString("wake", "Jarvis") ?: "Jarvis"
+
+    fun setWakeWord(context: Context, name: String): Boolean {
+        val clean = name.trim().replace(Regex("\\s+"), " ")
+        if (clean.length !in 2..20 || !clean.all { it.isLetter() || it == ' ' }) return false
+        prefs(context).edit().putString("wake", clean.replaceFirstChar { it.uppercase() }).apply()
+        return true
+    }
 }

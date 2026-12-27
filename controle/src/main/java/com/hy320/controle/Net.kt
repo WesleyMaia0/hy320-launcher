@@ -36,6 +36,58 @@ object Net {
 
     val ready get() = base != null && token != null
 
+    /** Nome do assistente (padrão "Jarvis"); o projetor guarda o oficial. */
+    var wake: String
+        get() = prefs().getString("wake", "Jarvis") ?: "Jarvis"
+        set(v) = prefs().edit().putString("wake", v).apply()
+
+    /**
+     * Acha o projetor: primeiro pelo anúncio na rede; se o roteador ou o celular bloquear,
+     * testa todos os endereços do Wi-Fi (leva poucos segundos).
+     */
+    fun find(done: (String?) -> Unit) {
+        discover { found ->
+            if (found != null) done(found) else io.execute {
+                val result = scan()
+                main.post { done(result) }
+            }
+        }
+    }
+
+    private fun scan(): String? {
+        val cm = app.getSystemService(android.net.ConnectivityManager::class.java)
+        val network = cm.activeNetwork ?: return null
+        val mine = cm.getLinkProperties(network)?.linkAddresses
+            ?.map { it.address }
+            ?.firstOrNull { it is java.net.Inet4Address && !it.isLoopbackAddress }
+            ?.hostAddress ?: return null
+        val prefix = mine.substringBeforeLast('.')
+        val pool = Executors.newFixedThreadPool(48)
+        val found = java.util.concurrent.atomic.AtomicReference<String?>(null)
+        val tasks = (1..254).map { i ->
+            pool.submit {
+                if (found.get() != null) return@submit
+                val root = "http://$prefix.$i:8320"
+                try {
+                    val c = URL("$root/api/info").openConnection() as HttpURLConnection
+                    c.connectTimeout = 700
+                    c.readTimeout = 1500
+                    val text = c.inputStream.bufferedReader().use { it.readText() }
+                    if (text.contains("HY320")) found.compareAndSet(null, root)
+                } catch (e: Exception) {
+                }
+            }
+        }
+        tasks.forEach {
+            try {
+                it.get()
+            } catch (e: Exception) {
+            }
+        }
+        pool.shutdownNow()
+        return found.get()
+    }
+
     /** Procura o projetor na rede por até 6 segundos. */
     fun discover(done: (String?) -> Unit) {
         val nsd = app.getSystemService(NsdManager::class.java)

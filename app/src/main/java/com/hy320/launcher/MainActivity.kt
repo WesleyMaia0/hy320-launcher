@@ -366,6 +366,10 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         resumed = true
+        // Endereço do site de controle (iPhone/computador) ao lado da versão.
+        val site = com.hy320.launcher.remote.RemoteService.address(this)?.removePrefix("http://")
+        findViewById<TextView>(R.id.versionLabel).text = if (site != null) "$versionText · controle: $site" else versionText
+        com.hy320.launcher.remote.RemoteService.start(this)
         if (apps.isNotEmpty()) refreshHome() // pode ter mudado em "Apps ocultos"
         pendingRelease?.let {
             pendingRelease = null

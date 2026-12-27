@@ -13,7 +13,6 @@ import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
-import android.speech.RecognizerIntent
 import android.speech.tts.TextToSpeech
 import android.text.InputType
 import android.text.Editable
@@ -84,16 +83,30 @@ class MainActivity : Activity() {
         registerSystem(bondReceiver, IntentFilter(BluetoothDevice.ACTION_BOND_STATE_CHANGED))
         registerSystem(adapterReceiver, IntentFilter(BluetoothAdapter.ACTION_STATE_CHANGED))
         updateStatus()
+        handleIntent(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleIntent(intent)
+    }
+
+    private fun handleIntent(intent: Intent?) {
+        if (intent?.action == AppUpdater.ACTION_STATUS) {
+            AppUpdater.handleStatus(this, intent) { voiceReply.text = it; toast(it) }
+        }
     }
 
     override fun onStart() {
         super.onStart()
         if (ensurePermissions()) startBluetooth()
+        // Toda vez que o app abre, ele confere se há versão nova no GitHub e se atualiza sozinho.
+        AppUpdater.check(this, manual = false) { voiceReply.text = it }
     }
 
     override fun onStop() {
         // Jarvis só ouve com o app aberto (economiza bateria e respeita a privacidade).
-        if (jarvis.active) {
+        if (jarvis.continuous) {
             jarvis.stop()
             updateJarvisButton()
         }
@@ -127,9 +140,12 @@ class MainActivity : Activity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == REQUEST_MIC) {
-            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) toggleJarvis()
-            else toast("Sem o microfone o Jarvis não consegue ouvir")
+        if (requestCode == REQUEST_MIC || requestCode == REQUEST_MIC_TALK) {
+            if (grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+                if (requestCode == REQUEST_MIC) toggleJarvis() else talk()
+            } else {
+                toast("Sem o microfone o assistente não consegue ouvir")
+            }
             return
         }
         if (requestCode != REQUEST_PERMS) return
@@ -160,81 +176,182 @@ class MainActivity : Activity() {
         @Suppress("DEPRECATION")
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == REQUEST_ENABLE && resultCode == RESULT_OK) Hid.start(this)
-        if (requestCode == REQUEST_SPEECH && resultCode == RESULT_OK) {
-            val text = data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
-            if (!text.isNullOrBlank()) say(text)
-        }
     }
 
     // ---------- Voz e Wi-Fi ----------
+
+    private lateinit var assistant: View
+    private lateinit var assistantState: TextView
+    private lateinit var assistantText: TextView
+    private lateinit var orb: OrbView
+    private val ui = android.os.Handler(android.os.Looper.getMainLooper())
+    private val hideAssistant = Runnable { animateAssistant(false) }
 
     private fun setupVoice() {
         Net.init(this)
         voiceReply = findViewById(R.id.voiceReply)
         jarvisButton = findViewById(R.id.btnJarvis)
-        jarvis = Jarvis(this, onHeard = { say(it) }, onListening = { listening ->
-            jarvisButton.alpha = if (listening) 1f else 0.85f
-        })
-        findViewById<View>(R.id.btnTalk).setOnClickListener { withProjector { talk() } }
+        assistant = findViewById(R.id.assistant)
+        assistantState = findViewById(R.id.assistantState)
+        assistantText = findViewById(R.id.assistantText)
+        orb = findViewById(R.id.orb)
+        jarvis = Jarvis(this, voiceEvents)
+        jarvis.name = Net.wake
+        findViewById<View>(R.id.btnTalk).setOnClickListener { talk() }
         jarvisButton.setOnClickListener { toggleJarvis() }
-        tts = TextToSpeech(this) { status ->
-            ttsReady = status == TextToSpeech.SUCCESS
-            if (ttsReady) tts?.language = Locale("pt", "BR")
+        findViewById<View>(R.id.btnSettings).setOnClickListener { showSettings() }
+        tts = TextToSpeech(this) { st ->
+            ttsReady = st == TextToSpeech.SUCCESS
+            if (ttsReady) {
+                tts?.language = Locale("pt", "BR")
+                tts?.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
+                    override fun onStart(utteranceId: String?) = Unit
+                    override fun onDone(utteranceId: String?) {
+                        ui.post { jarvis.resume() }
+                    }
+                    @Deprecated("API antiga")
+                    override fun onError(utteranceId: String?) {
+                        ui.post { jarvis.resume() }
+                    }
+                })
+            }
         }
         updateJarvisButton()
+        // Usa o nome do assistente salvo no projetor (pode ter sido trocado pelo site).
+        if (Net.ready) Net.call("/api/info", null) { code, json -> if (code == 200) applyWake(json.optString("wake")) }
+    }
+
+    private val voiceEvents = object : Jarvis.Events {
+        override fun onHearing(text: String) = showAssistant(OrbView.Mode.LISTENING, "Ouvindo…", text)
+        override fun onLevel(rmsDb: Float) = orb.setLevel(rmsDb)
+        override fun onCommand(text: String) = say(text)
+        override fun onNothingHeard() {
+            showAssistant(OrbView.Mode.ERROR, "Não ouvi nada", "Toque em Falar e fale perto do celular")
+            hideLater()
+        }
+        override fun onState(listening: Boolean) {
+            if (jarvis.continuous) jarvisButton.alpha = if (listening) 1f else 0.8f
+        }
+    }
+
+    // O "símbolo de IA" no topo da tela: Ouvindo → Fazendo → Concluído.
+    private fun showAssistant(mode: OrbView.Mode, state: String, text: String) {
+        ui.removeCallbacks(hideAssistant)
+        orb.mode = mode
+        assistantState.text = state
+        assistantState.setTextColor(
+            when (mode) {
+                OrbView.Mode.LISTENING -> 0xFFB26BFF.toInt()
+                OrbView.Mode.WORKING -> 0xFF5CC8FF.toInt()
+                OrbView.Mode.DONE -> 0xFF7CFFB2.toInt()
+                OrbView.Mode.ERROR -> 0xFFFF8FB8.toInt()
+            }
+        )
+        assistantText.text = text
+        animateAssistant(true)
+    }
+
+    private fun animateAssistant(show: Boolean) {
+        if (show && assistant.visibility == View.VISIBLE && assistant.alpha == 1f) return
+        if (show) {
+            assistant.visibility = View.VISIBLE
+            assistant.alpha = 0f
+            assistant.scaleX = 0.85f
+            assistant.scaleY = 0.85f
+            assistant.translationY = -30f
+            assistant.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0f).setDuration(220)
+                .setInterpolator(android.view.animation.OvershootInterpolator(1.4f)).withEndAction(null).start()
+        } else {
+            assistant.animate().alpha(0f).scaleX(0.9f).scaleY(0.9f).translationY(-30f).setDuration(200)
+                .withEndAction { assistant.visibility = View.GONE }.start()
+        }
+    }
+
+    private fun hideLater(delay: Long = 3500) {
+        ui.removeCallbacks(hideAssistant)
+        ui.postDelayed(hideAssistant, delay)
+    }
+
+    private fun failAssistant(message: String) {
+        showAssistant(OrbView.Mode.ERROR, "Não consegui", message)
+        voiceReply.text = message
+        hideLater(5000)
+        jarvis.resume()
+    }
+
+    private fun micAllowed(request: Int): Boolean {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) return true
+        requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), request)
+        return false
     }
 
     private fun talk() {
-        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "pt-BR")
-            .putExtra(RecognizerIntent.EXTRA_PROMPT, "Ex.: abrir YouTube · tocar Legião Urbana · volume 30")
-        try {
-            @Suppress("DEPRECATION")
-            startActivityForResult(intent, REQUEST_SPEECH)
-        } catch (e: Exception) {
-            toast("Este celular não tem reconhecimento de voz (instale o app Google)")
+        if (!micAllowed(REQUEST_MIC_TALK)) return
+        if (!jarvis.available) {
+            toast("Reconhecimento de voz indisponível (instale ou atualize o app Google)")
+            return
+        }
+        withProjector {
+            showAssistant(OrbView.Mode.LISTENING, "Ouvindo…", "Fale agora")
+            jarvis.listenOnce()
         }
     }
 
     private fun toggleJarvis() {
-        if (jarvis.active) {
+        if (jarvis.continuous) {
             jarvis.stop()
             updateJarvisButton()
+            voiceReply.text = ""
             return
         }
-        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQUEST_MIC)
-            return
-        }
+        if (!micAllowed(REQUEST_MIC)) return
         if (!jarvis.available) {
-            toast("Reconhecimento de voz indisponível neste celular")
+            toast("Reconhecimento de voz indisponível (instale ou atualize o app Google)")
             return
         }
         withProjector {
-            jarvis.start()
+            jarvis.startContinuous()
             updateJarvisButton()
-            voiceReply.text = "Ouvindo… diga \"Jarvis, abrir YouTube\""
+            voiceReply.text = "Diga \"${jarvis.name}, abrir YouTube\""
         }
     }
 
     private fun updateJarvisButton() {
-        jarvisButton.text = if (jarvis.active) "Jarvis: ouvindo ●" else "Jarvis: desligado"
-        jarvisButton.setTextColor(if (jarvis.active) 0xFF7CFFB2.toInt() else 0xFFFFFFFF.toInt())
+        jarvisButton.text = if (jarvis.continuous) "${jarvis.name}: ouvindo ●" else "${jarvis.name}: desligado"
+        jarvisButton.setTextColor(if (jarvis.continuous) 0xFF7CFFB2.toInt() else 0xFFFFFFFF.toInt())
     }
 
-    private fun say(text: String) {
-        voiceReply.text = "“$text”…"
+    private fun applyWake(name: String) {
+        if (name.isBlank()) return
+        Net.wake = name
+        jarvis.name = name
+        updateJarvisButton()
+    }
+
+    private fun say(text: String, retried: Boolean = false) {
+        jarvis.pause()
+        showAssistant(OrbView.Mode.WORKING, "Fazendo…", "“$text”")
+        voiceReply.text = "“$text”"
         Net.call("/api/say", JSONObject().put("text", text)) { code, json ->
-            if (code == 401) {
-                Net.token = null
-                voiceReply.text = "O projetor pediu para liberar este celular de novo"
-                withProjector { say(text) }
-                return@call
+            when {
+                code == 401 -> {
+                    Net.token = null
+                    withProjector { say(text, true) }
+                }
+                code == 0 && !retried -> {
+                    // O projetor pode ter mudado de IP: procura de novo e tenta mais uma vez.
+                    Net.base = null
+                    withProjector { say(text, true) }
+                }
+                else -> {
+                    val ok = json.optBoolean("ok")
+                    val message = json.optString("message").ifBlank { "O projetor não respondeu" }
+                    showAssistant(if (ok) OrbView.Mode.DONE else OrbView.Mode.ERROR, if (ok) "Concluído ✓" else "Não consegui", message)
+                    voiceReply.text = message
+                    hideLater()
+                    if (ttsReady) tts?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "r") else jarvis.resume()
+                }
             }
-            val message = json.optString("message")
-            voiceReply.text = message
-            if (ttsReady && message.isNotBlank()) tts?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "r")
         }
     }
 
@@ -245,12 +362,13 @@ class MainActivity : Activity() {
             return
         }
         if (Net.base == null) {
-            voiceReply.text = "Procurando o projetor no Wi-Fi…"
-            Net.discover { found ->
+            showAssistant(OrbView.Mode.WORKING, "Procurando o projetor…", "Testando o Wi-Fi da casa")
+            Net.find { found ->
                 if (found != null) {
                     Net.base = found
                     withProjector(then)
                 } else {
+                    failAssistant("Não achei o projetor. Ele está ligado, na v16 ou mais nova, e no mesmo Wi-Fi?")
                     askAddress(then)
                 }
             }
@@ -260,9 +378,10 @@ class MainActivity : Activity() {
         Net.call("/api/pair/start", JSONObject().put("name", name)) { code, json ->
             if (code != 200) {
                 Net.base = null // talvez o IP tenha mudado: procura de novo na próxima
-                voiceReply.text = json.optString("message", "Projetor não respondeu")
+                failAssistant(json.optString("message", "O projetor não respondeu"))
                 return@call
             }
+            showAssistant(OrbView.Mode.WORKING, "Liberar este celular", "Digite o código que apareceu no projetor")
             askCode(name, then)
         }
     }
@@ -273,8 +392,8 @@ class MainActivity : Activity() {
             inputType = InputType.TYPE_CLASS_PHONE
         }
         AlertDialog.Builder(this)
-            .setTitle("Não achei o projetor")
-            .setMessage("Confira se o celular está no mesmo Wi-Fi. Ou digite o IP que aparece no projetor em Configurações › Controle pelo site e voz.")
+            .setTitle("IP do projetor")
+            .setMessage("O IP aparece na tela inicial do projetor, ao lado da versão (\"controle: …\").")
             .setView(field)
             .setPositiveButton("Conectar") { _, _ ->
                 val ip = field.text.toString().trim().removePrefix("http://").substringBefore(':')
@@ -303,15 +422,99 @@ class MainActivity : Activity() {
                     val token = json.optString("token")
                     if (code == 200 && token.isNotEmpty()) {
                         Net.token = token
-                        voiceReply.text = "Celular liberado ✓"
+                        showAssistant(OrbView.Mode.DONE, "Concluído ✓", "Celular liberado")
+                        hideLater()
                         then()
                     } else {
-                        voiceReply.text = json.optString("message", "Código errado")
+                        failAssistant(json.optString("message", "Código errado"))
                     }
+                }
+            }
+            .setNegativeButton("Cancelar") { _, _ -> animateAssistant(false) }
+            .show()
+    }
+
+    // ---------- Engrenagem ----------
+
+    private fun showSettings() {
+        val items = arrayOf(
+            "Nome do assistente: ${jarvis.name}",
+            "Projetor: ${Net.base?.removePrefix("http://") ?: "ainda não encontrado"}",
+            "Procurar o projetor de novo",
+            "Digitar o IP do projetor",
+            "Testar a conexão",
+            "Versão do app: v${BuildConfig.VERSION_CODE} · procurar atualização",
+            "Liberar este celular de novo",
+        )
+        AlertDialog.Builder(this)
+            .setTitle("Configurações")
+            .setItems(items) { _, which ->
+                when (which) {
+                    0 -> renameAssistant()
+                    1, 4 -> testConnection()
+                    2 -> {
+                        Net.base = null
+                        withProjector { testConnection() }
+                    }
+                    3 -> askAddress { testConnection() }
+                    5 -> AppUpdater.check(this, manual = true) { voiceReply.text = it; toast(it) }
+                    6 -> {
+                        Net.token = null
+                        withProjector { toast("Celular liberado ✓") }
+                    }
+                }
+            }
+            .setNegativeButton("Fechar", null)
+            .show()
+    }
+
+    private fun renameAssistant() {
+        val field = EditText(this).apply {
+            setText(jarvis.name)
+            setSelection(text.length)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_WORDS
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Nome do assistente")
+            .setMessage("Como você quer chamar o assistente? Ex.: Jarvis, Sexta-feira, Luna. Vale também para o site.")
+            .setView(field)
+            .setPositiveButton("Salvar") { _, _ ->
+                val name = field.text.toString().trim().replace(Regex("\\s+"), " ")
+                if (name.length !in 2..20 || !name.all { it.isLetter() || it == ' ' }) {
+                    toast("Use de 2 a 20 letras, sem números")
+                    return@setPositiveButton
+                }
+                applyWake(name.replaceFirstChar { it.uppercase() })
+                if (Net.ready) {
+                    Net.call("/api/settings", JSONObject().put("wake", name)) { _, json ->
+                        toast(json.optString("message", "Nome salvo"))
+                    }
+                } else {
+                    toast("Nome salvo")
                 }
             }
             .setNegativeButton("Cancelar", null)
             .show()
+    }
+
+    private fun testConnection() {
+        showAssistant(OrbView.Mode.WORKING, "Testando…", Net.base?.removePrefix("http://") ?: "procurando")
+        Net.call("/api/info", null) { code, json ->
+            if (code == 200) {
+                val paired = json.optBoolean("paired")
+                val home = json.optBoolean("isHome")
+                showAssistant(
+                    OrbView.Mode.DONE, "Conectado ✓",
+                    "Projetor v${json.optInt("version")} · " +
+                        (if (paired) "celular liberado" else "falta liberar") +
+                        (if (home) "" else " · a HY320 Home não é a tela inicial padrão"),
+                )
+                applyWake(json.optString("wake"))
+                hideLater(6000)
+            } else {
+                failAssistant(json.optString("message", "Sem conexão com o projetor"))
+            }
+        }
     }
 
     private val adapterReceiver = object : BroadcastReceiver() {
@@ -557,7 +760,7 @@ class MainActivity : Activity() {
     private companion object {
         const val REQUEST_PERMS = 1
         const val REQUEST_ENABLE = 2
-        const val REQUEST_SPEECH = 3
         const val REQUEST_MIC = 4
+        const val REQUEST_MIC_TALK = 5
     }
 }

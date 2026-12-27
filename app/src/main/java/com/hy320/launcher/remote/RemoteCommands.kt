@@ -110,6 +110,45 @@ class RemoteCommands(private val context: Context) {
         else Result(false, "Não consegui abrir o YouTube" + blockedHint())
     }
 
+    /**
+     * "Tocar X": acha o primeiro vídeo da pesquisa e já abre tocando no YouTube.
+     * Se não der para descobrir o vídeo, abre a tela de resultados.
+     */
+    fun playYoutube(query: String): Result {
+        val q = query.trim()
+        if (q.isEmpty()) return youtube()
+        val id = try {
+            firstVideoId(q)
+        } catch (e: Exception) {
+            null
+        } ?: return searchYoutube(q)
+        val pkg = firstInstalled(Actions.YOUTUBE_PACKAGES)?.packageName
+        val url = Uri.parse("https://www.youtube.com/watch?v=$id")
+        val attempts = buildList {
+            if (pkg != null) add(Intent(Intent.ACTION_VIEW, url).setPackage(pkg))
+            add(Intent(Intent.ACTION_VIEW, url))
+        }
+        return if (startFirst(attempts)) Result(true, "Tocando \"$q\" no YouTube") else searchYoutube(q)
+    }
+
+    private fun firstVideoId(query: String): String? {
+        val address = "https://www.youtube.com/results?search_query=${URLEncoder.encode(query, "UTF-8")}&hl=pt-BR&gl=BR"
+        val c = java.net.URL(address).openConnection() as java.net.HttpURLConnection
+        c.connectTimeout = 5000
+        c.readTimeout = 8000
+        c.setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36")
+        c.setRequestProperty("Accept-Language", "pt-BR,pt;q=0.9")
+        c.setRequestProperty("Cookie", "CONSENT=YES+1")
+        val html = try {
+            c.inputStream.bufferedReader().use { it.readText() }
+        } finally {
+            c.disconnect()
+        }
+        // "videoRenderer" pula anúncios e playlists: pega o primeiro vídeo de verdade.
+        Regex("\"videoRenderer\":\\{\"videoId\":\"([\\w-]{11})\"").find(html)?.let { return it.groupValues[1] }
+        return Regex("\"videoId\":\"([\\w-]{11})\"").find(html)?.groupValues?.get(1)
+    }
+
     fun searchNetflix(query: String): Result {
         val q = query.trim()
         val pkg = firstInstalled(Actions.NETFLIX_PACKAGES)?.packageName ?: return Result(false, "A Netflix não está instalada")

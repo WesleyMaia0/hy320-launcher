@@ -92,6 +92,33 @@
     background: rgba(28,8,66,.95); border: 1px solid var(--roxo-vivo); padding: 12px 18px; border-radius: 20px; opacity: 0;
     transition: all .25s; max-width: 90%; text-align: center; font-size: 14px; pointer-events: none; }
   .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  /* Assistente no topo (perto da câmera): Ouvindo → Fazendo → Concluído */
+  .assistant { position: fixed; top: calc(env(safe-area-inset-top) + 8px); left: 50%; z-index: 20;
+    transform: translateX(-50%) translateY(-24px) scale(.9); opacity: 0; pointer-events: none;
+    display: flex; align-items: center; gap: 12px; min-width: 230px; max-width: 92vw;
+    background: rgba(10,4,20,.96); border: 1.5px solid var(--roxo-vivo); border-radius: 30px;
+    padding: 8px 18px 8px 10px; box-shadow: 0 10px 40px rgba(155,77,255,.45);
+    transition: transform .25s cubic-bezier(.2,1.4,.4,1), opacity .2s; }
+  .assistant.show { transform: translateX(-50%) translateY(0) scale(1); opacity: 1; }
+  .orb { width: 36px; height: 36px; border-radius: 50%; flex: none; position: relative;
+    background: radial-gradient(circle at 35% 30%, #fff 0, var(--c1) 35%, var(--c2) 100%);
+    box-shadow: 0 0 18px var(--c1); --c1: #B26BFF; --c2: #3D6BFF; animation: breathe 1.2s ease-in-out infinite; }
+  .orb::after { content: ""; position: absolute; inset: -4px; border-radius: 50%;
+    border: 3px solid transparent; border-top-color: var(--c2); border-right-color: var(--c1); animation: spin 1s linear infinite; }
+  .assistant.working .orb { --c1: #3D6BFF; --c2: #00E5FF; }
+  .assistant.done .orb { --c1: #2BD67B; --c2: #7CFFB2; animation: none; }
+  .assistant.error .orb { --c1: #FF5C8A; --c2: #FF9FBF; animation: none; }
+  .assistant.done .orb::after, .assistant.error .orb::after { display: none; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes breathe { 50% { transform: scale(.85); } }
+  .assistant b { display: block; font-size: 12px; color: var(--roxo-vivo); }
+  .assistant.working b { color: #5CC8FF; } .assistant.done b { color: #7CFFB2; } .assistant.error b { color: #FF8FB8; }
+  .assistant span { display: block; font-size: 15px; line-height: 1.3; }
+  .gear { margin-left: auto; width: 46px; height: 46px; border-radius: 50%; font-size: 22px; background: var(--card2); border: 1px solid var(--linha); }
+  .modal { position: fixed; inset: 0; background: rgba(5,2,12,.75); display: flex; align-items: flex-end; justify-content: center; z-index: 30; }
+  .modal .card { width: 100%; max-width: 560px; border-radius: 26px 26px 0 0; padding: 22px 18px calc(env(safe-area-inset-bottom) + 22px); }
+  .modal label { display: block; font-size: 13px; color: var(--suave); margin: 14px 2px 6px; }
+  .addr { font-size: 18px; font-weight: 700; word-break: break-all; -webkit-user-select: text; user-select: text; }
   .code { letter-spacing: .5em; text-align: center; font-size: 28px !important; font-weight: 700; }
 </style>
 </head>
@@ -103,6 +130,7 @@
       <h1>HY320 Controle</h1>
       <div id="status" class="status">Conectando ao projetor…</div>
     </div>
+    <button id="gear" class="gear hidden" aria-label="Configurações">⚙️</button>
   </div>
 
   <!-- Liberar este aparelho -->
@@ -192,6 +220,27 @@
     <p class="hint" id="installHint"></p>
   </section>
 </main>
+<div id="assistant" class="assistant"><div class="orb"></div><div><b id="asState">Ouvindo…</b><span id="asText"></span></div></div>
+
+<div id="settings" class="modal hidden">
+  <div class="card">
+    <h1 style="font-size:20px">Configurações</h1>
+    <label>Nome do assistente (vale para o site e o app do celular)</label>
+    <div class="row">
+      <input id="wakeName" type="text" maxlength="20" placeholder="Jarvis">
+      <button id="wakeSave" class="btn primary">Salvar</button>
+    </div>
+    <label>Link deste site (abra no iPhone ou no computador, no mesmo Wi-Fi)</label>
+    <div class="row">
+      <div id="siteAddr" class="addr"></div>
+      <button id="copyAddr" class="btn">Copiar</button>
+    </div>
+    <label>Projetor</label>
+    <div id="projInfo" class="hint" style="margin-top:0"></div>
+    <button id="closeSettings" class="btn" style="width:100%;margin-top:18px">Fechar</button>
+  </div>
+</div>
+
 <div id="toast" class="toast"></div>
 
 <script>
@@ -329,17 +378,56 @@
     speechSynthesis.speak(u);
   }
 
+  // ---------- Assistente no topo ----------
+  let asTimer = null;
+  function assistant(mode, state, text, hideAfter) {
+    const a = $('assistant');
+    a.className = 'assistant show ' + (mode || '');
+    $('asState').textContent = state;
+    $('asText').textContent = text || '';
+    clearTimeout(asTimer);
+    if (hideAfter) asTimer = setTimeout(() => a.classList.remove('show'), hideAfter);
+  }
+
   async function say(text) {
     text = (text || '').trim();
     if (!text) return;
+    assistant('working', 'Fazendo…', '“' + text + '”');
     $('reply').classList.remove('err');
     $('reply').textContent = '“' + text + '”…';
     const r = await api('/api/say', { text });
-    $('reply').textContent = r.message || '';
+    const msg = r.message || 'O projetor não respondeu';
+    assistant(r.ok ? 'done' : 'error', r.ok ? 'Concluído ✓' : 'Não consegui', msg, 3800);
+    $('reply').textContent = msg;
     $('reply').classList.toggle('err', !r.ok);
-    if (/Volume/.test(r.message || '')) refreshVolume(r.message);
-    speak(r.message);
+    if (/Volume/.test(msg)) refreshVolume(msg);
+    speak(msg);
   }
+
+  // ---------- Configurações ----------
+  function wake() { return info.wake || 'Jarvis'; }
+  function applyWake() {
+    $('say').placeholder = wake() + ', abrir YouTube';
+    $('jarvisRow').lastChild.textContent = ' Modo ' + wake() + ' (fica ouvindo; diga “' + wake() + ', …”)';
+  }
+  $('gear').onclick = () => {
+    $('wakeName').value = wake();
+    $('siteAddr').textContent = info.address || location.origin;
+    $('projInfo').textContent = 'HY320 Home v' + info.version + (info.isHome ? ' · tela inicial padrão ✓' : ' · ⚠️ a HY320 Home não é a tela inicial padrão (abrir apps pode falhar)');
+    $('settings').classList.remove('hidden');
+  };
+  $('closeSettings').onclick = () => $('settings').classList.add('hidden');
+  $('settings').addEventListener('click', (e) => { if (e.target === $('settings')) $('settings').classList.add('hidden'); });
+  $('wakeSave').onclick = async () => {
+    const r = await api('/api/settings', { wake: $('wakeName').value.trim() });
+    toast(r.message);
+    if (r.ok) { info.wake = r.wake; applyWake(); }
+  };
+  $('copyAddr').onclick = async () => {
+    const text = $('siteAddr').textContent;
+    try { await navigator.clipboard.writeText(text); toast('Link copiado'); }
+    catch (e) { toast(text); }
+  };
 
   $('sayGo').onclick = () => { say($('say').value); $('say').value = ''; };
   $('say').addEventListener('keydown', (e) => { if (e.key === 'Enter') { say($('say').value); $('say').value = ''; } });
@@ -355,22 +443,34 @@
     $('micHint').innerHTML = 'Toque no 🎤 e depois no <b>microfone do teclado</b> do celular (no computador: Windows <b>Win + H</b>, Mac: aperte <b>Fn</b> duas vezes). Fale o comando e toque em Ir.';
   }
 
+  function norm(s) { return s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+  function mentionsWake(text) {
+    const w = norm(wake());
+    const variants = w === 'jarvis' ? ['jarvis', 'jarves', 'jarbas', 'javis'] : [w];
+    const t = norm(text);
+    return variants.some((v) => new RegExp('\\b' + v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b').test(t));
+  }
+
   function listen(continuous) {
     if (!canListen) { $('say').focus(); return; }
     if (rec) { try { rec.abort(); } catch (e) {} }
     rec = new SR();
     rec.lang = 'pt-BR';
-    rec.interimResults = false;
+    rec.interimResults = true;
     rec.continuous = !!continuous;
     rec.onresult = (e) => {
-      const text = e.results[e.results.length - 1][0].transcript;
-      if (jarvisOn) {
-        if (/\b(jarvis|jarves|jarbas)\b/i.test(text)) say(text);
-      } else {
-        say(text);
-      }
+      const last = e.results[e.results.length - 1];
+      const text = last[0].transcript;
+      const forUs = !jarvisOn || mentionsWake(text);
+      if (!forUs) return;
+      if (!last.isFinal) { assistant('', 'Ouvindo…', text); return; }
+      say(text);
     };
-    rec.onstart = () => { listening = true; $('mic').classList.add('listening'); };
+    rec.onstart = () => {
+      listening = true;
+      $('mic').classList.add('listening');
+      if (!jarvisOn) assistant('', 'Ouvindo…', 'Fale agora');
+    };
     rec.onend = () => {
       listening = false;
       $('mic').classList.remove('listening');
@@ -386,7 +486,7 @@
   };
   $('jarvis').onchange = () => {
     jarvisOn = $('jarvis').checked;
-    if (jarvisOn) { listen(true); toast('Ouvindo… diga “Jarvis, abrir YouTube”'); }
+    if (jarvisOn) { listen(true); toast('Ouvindo… diga “' + wake() + ', abrir YouTube”'); }
     else if (rec) { rec.abort(); }
   };
 
@@ -449,6 +549,8 @@
     if (!info.paired) { showPair(); return; }
     $('pair').classList.add('hidden');
     $('remote').classList.remove('hidden');
+    $('gear').classList.remove('hidden');
+    applyWake();
     setStatus('● Conectado · ' + (info.device || '') + ' · v' + info.version, true);
     if (info.volume != null) $('volume').value = info.volume;
     if (!info.isHome) toast('Abra a HY320 Home no projetor e confirme como tela inicial para abrir apps daqui');
@@ -465,6 +567,8 @@
     if (document.hidden || !token()) return;
     const r = await api('/api/info');
     if (r.paired) {
+      info = Object.assign(info, r);
+      applyWake();
       setStatus('● Conectado · ' + (r.device || '') + ' · v' + r.version, true);
       if (r.volume != null && document.activeElement !== $('volume')) $('volume').value = r.volume;
     }
