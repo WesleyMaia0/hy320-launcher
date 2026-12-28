@@ -97,6 +97,9 @@ class RemoteCommands(private val context: Context) {
     fun searchYoutube(query: String): Result {
         val q = query.trim()
         if (q.isEmpty()) return youtube()
+        // O YouTube da TV ignora pesquisas vindas de fora: a HY320 Home mostra os resultados
+        // numa tela própria e o vídeo escolhido abre direto no YouTube.
+        if (YoutubeResultsActivity.show(context, q)) return Result(true, "Pesquisando \"$q\" no YouTube. Escolha o vídeo na tela")
         val pkg = firstInstalled(Actions.YOUTUBE_PACKAGES)?.packageName
         val web = "https://www.youtube.com/results?search_query=${URLEncoder.encode(q, "UTF-8")}"
         val attempts = buildList {

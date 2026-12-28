@@ -93,6 +93,12 @@
         </activity>
 
         <activity
+            android:name=".remote.YoutubeResultsActivity"
+            android:exported="false"
+            android:launchMode="singleTop"
+            android:screenOrientation="landscape" />
+
+        <activity
             android:name=".OptimizeActivity"
             android:exported="false"
             android:screenOrientation="landscape" />

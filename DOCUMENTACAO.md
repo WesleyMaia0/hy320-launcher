@@ -220,6 +220,13 @@ O site fica em `app/src/main/assets/web/index.html`.
   - aviso "App atualizado para a vN" com o que mudou.
 - **Voz pelo app Android (Bluetooth):** "Jarvis, assistir mais tarde", "pra baixo 3 vezes", "direita", "ok", "voltar". Essas frases mexem dentro do YouTube e da Netflix, porque vão como teclas pelo Bluetooth. Pelo site (iPhone e computador) isso não é possível: o Android não deixa.
 
+### Pesquisa do YouTube na tela do projetor (v24)
+O YouTube da TV não aceita receber pesquisa de fora: ele só abria na tela inicial. Agora a própria HY320 Home faz a pesquisa e mostra os vídeos numa tela dela (`remote/YoutubeResultsActivity.kt`), com miniatura, número, duração e canal. O vídeo escolhido abre direto no YouTube, coisa que o YouTube da TV sempre aceita.
+- Pela voz: "Jarvis, abre o YouTube e pesquisa resenha dos amigos". Depois: "toca o primeiro", "toca o 3", "número dois".
+- No controle: setas e OK em cima do vídeo.
+- No site: em "Pesquisar no YouTube" aparecem os mesmos vídeos com miniatura, e um toque toca no projetor (`/api/youtube?q=` e o comando `play_video`).
+- "Tocar …" continua tocando o primeiro vídeo direto, sem lista.
+
 ### Ajustes da v23
 - **Microfone do YouTube:** o YouTube da TV costuma ignorar o pedido de "pesquisar" e só abre a tela inicial. Por isso, o microfone do YouTube (no app e no site) agora **toca o primeiro vídeo** do que foi falado: ação `play_youtube`, que roda fora da thread principal porque busca o vídeo na internet.
 - **Assistir mais tarde:**
@@ -286,6 +293,7 @@ O site fica em `app/src/main/assets/web/index.html`.
 | v21 | Site e app repaginados (animações da Barra do Wesley), pesquisa, robô liga/desliga, microfone que envia sozinho, logos de volta, "Assistir mais tarde", mouse com sensibilidade e zoom, aviso de novidades |
 | v22 | Controle pela rede volta sozinho (ao ligar, depois de atualizar e vigia a cada 5 min), voz mais humana no estilo Jarvis, entende melhor o que foi falado, app do celular com plano B de atualização |
 | v23 | Microfone do YouTube toca o vídeo direto, "Assistir mais tarde" mais confiável, app acha o projetor sozinho (Wi-Fi ou internet, sem IP), reconhecimento de voz melhor, botões menores e configurações no visual do app |
+| v24 | "Abrir o YouTube e pesquisar …" mostra os vídeos na tela do projetor; escolha com o controle ou falando "toca o segundo"; o site mostra os vídeos com miniatura |
 
 ---
 

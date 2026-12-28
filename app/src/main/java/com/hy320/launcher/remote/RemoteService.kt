@@ -173,6 +173,18 @@ class RemoteService : Service() {
             }
             "/api/icon" -> HttpServer.Response(200, "image/png", icon(r.query["pkg"].orEmpty()), cache = true)
             "/api/cmd" -> result(run(body.optString("action"), body.optString("value")))
+            "/api/youtube" -> {
+                // Resultados da pesquisa para o site mostrar com miniaturas (o projetor também mostra).
+                val list = JSONArray()
+                try {
+                    YoutubeResultsActivity.search(r.query["q"].orEmpty()).forEach {
+                        list.put(JSONObject().put("id", it.id).put("title", it.title).put("channel", it.channel).put("length", it.length))
+                    }
+                    ok(JSONObject().put("videos", list))
+                } catch (e: Exception) {
+                    HttpServer.Response.json(200, "{\"ok\":false,\"message\":\"Não consegui pesquisar agora\"}")
+                }
+            }
             "/api/say" -> {
                 // O celular/site manda as várias opções que o reconhecimento ouviu; usa a mais provável.
                 val options = mutableListOf(body.optString("text"))
@@ -218,6 +230,8 @@ class RemoteService : Service() {
         when (action) {
             "key" -> return commands.key(value)
             "play_youtube" -> return commands.playYoutube(value)
+            "play_video" -> return if (YoutubeResultsActivity.playVideo(this, value)) RemoteCommands.Result(true, "Tocando no YouTube")
+                else RemoteCommands.Result(false, "Não consegui abrir o vídeo")
         }
         return onMain {
             when (action) {

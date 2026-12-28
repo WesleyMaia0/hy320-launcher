@@ -30,6 +30,18 @@ class VoiceCommands(private val commands: RemoteCommands, private val wakeWord: 
             return RemoteCommands.Result(false, "Para salvar em Assistir mais tarde, use o app HY320 Controle no Android com o Bluetooth ligado")
         }
 
+        // Tela de resultados do YouTube aberta: "toca o primeiro", "o 3", "número dois", "abre o quinto vídeo"
+        if (YoutubeResultsActivity.isShowing) {
+            val ord = listOf("primeiro", "segundo", "terceiro", "quarto", "quinto", "sexto", "setimo", "oitavo", "nono", "decimo")
+            val nums = listOf("um", "dois", "tres", "quatro", "cinco", "seis", "sete", "oito", "nove", "dez")
+            Regex("^(?:(?:$playVerb|$openVerb|escolh\\w*|selecion\\w*)\\s+)?(?:o |a |no |na )?(?:video |numero |opcao )?(?:numero )?(\\d{1,2}|${ord.joinToString("|")}|${nums.joinToString("|")})(?: video| da lista| opcao)?$").find(t)?.let { m ->
+                val w = m.groupValues[1]
+                val n = w.toIntOrNull() ?: (ord.indexOf(w).takeIf { it >= 0 } ?: nums.indexOf(w)) + 1
+                val v = YoutubeResultsActivity.playNumber(n) ?: return RemoteCommands.Result(false, "Não tem o vídeo número $n na tela")
+                return RemoteCommands.Result(true, "Tocando ${v.title}")
+            }
+        }
+
         // Volume
         if (Regex("\\b(volume|som)\\b").containsMatchIn(t) || Regex("\\b(mais alto|mais baixo)\\b").containsMatchIn(t)) {
             Regex("\\b(\\d{1,3})\\b").find(t)?.let { return commands.volume("set:${it.groupValues[1]}") }

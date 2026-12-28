@@ -265,6 +265,18 @@
   .elastico.ligado span { transform: translateX(22px); } .elastico.ligado:active span { transform: translateX(16px); }
   .sair { margin-top: 20px; width: 100%; height: 46px; border-radius: 14px; color: #fecaca; background: rgba(248,113,113,.1); border: 1px solid rgba(248,113,113,.3); font-weight: 600; }
 
+  /* Resultados do YouTube */
+  .videos { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin-top: 14px; }
+  .video { text-align: left; border-radius: 16px; background: var(--cartao); border: 1px solid var(--borda); padding: 6px 6px 10px; animation: revelar .5s var(--suave) both; }
+  .video:hover { background: var(--cartao2); transform: translateY(-3px); }
+  .video .capa { position: relative; border-radius: 11px; overflow: hidden; aspect-ratio: 16/9; background: rgba(255,255,255,.06); }
+  .video img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .video .num { position: absolute; top: 6px; left: 6px; padding: 1px 8px; border-radius: 8px; font-size: 12px; font-weight: 700; background: linear-gradient(90deg, var(--roxo2), #2563eb); }
+  .video .dur { position: absolute; bottom: 6px; right: 6px; padding: 1px 6px; border-radius: 6px; font-size: 11px; font-weight: 700; background: rgba(0,0,0,.8); }
+  .video b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 13px; font-weight: 600; margin: 8px 4px 2px; line-height: 1.3; }
+  .video small { display: block; color: var(--fraco); font-size: 11.5px; margin: 0 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .folha.larga-folha { max-width: 900px; }
+
   /* Novidades */
   .novidades-topo { text-align: center; padding: 6px 0 8px; }
   .estrela { width: 64px; height: 64px; margin: 0 auto 10px; border-radius: 20px; display: grid; place-items: center;
@@ -458,6 +470,16 @@
     <div id="projInfo" class="dica-txt" style="margin:0"></div>
     <button id="openNews" class="btn peq" style="margin-top:14px;width:100%">✨ O que mudou nesta versão</button>
     <button id="logout" class="btn sair">Sair deste aparelho</button>
+  </div>
+</div>
+
+<!-- Resultados do YouTube -->
+<div id="ytres" class="fundo-modal">
+  <div class="folha larga-folha">
+    <div class="alca"></div>
+    <h2 id="ytresTitle">YouTube</h2>
+    <p class="dica-txt" style="margin-top:4px">Toque num vídeo para tocar no projetor. Os mesmos resultados aparecem na tela dele.</p>
+    <div id="ytresList" class="videos"></div>
   </div>
 </div>
 
@@ -701,7 +723,7 @@
     const achados = apps.filter((a) => norm(a.label).includes(n)).slice(0, 4);
     itens = [
       { ic: '▶️', txt: 'Tocar no YouTube: ' + q, run: () => ytSearch(q) },
-      { ic: '🔎', txt: 'Pesquisar no YouTube: ' + q, run: () => cmd('search_youtube', q) },
+      { ic: '🔎', txt: 'Pesquisar no YouTube: ' + q, run: () => ytResults(q) },
       ...achados.map((a) => ({ img: iconUrl(a.pkg), txt: 'Abrir ' + a.label, run: () => cmd('open', a.pkg) })),
       { ic: '🤖', txt: 'Pedir ao ' + wake() + ': ' + q, run: () => say(q) },
     ];
@@ -927,7 +949,7 @@
   // ---------- Configurações ----------
   function abrir(id) { $(id).classList.add('aberto'); }
   function fechar(id) { $(id).classList.remove('aberto'); }
-  ['settings', 'news'].forEach((id) => $(id).addEventListener('click', (e) => { if (e.target === $(id)) fechar(id); }));
+  ['settings', 'news', 'ytres'].forEach((id) => $(id).addEventListener('click', (e) => { if (e.target === $(id)) fechar(id); }));
 
   $('gear').onclick = () => {
     $('wakeName').value = wake();
@@ -982,6 +1004,23 @@
       fechar('settings');
       showPair();
     };
+  }
+
+  // ---------- Resultados do YouTube ----------
+  async function ytResults(q) {
+    $('ytresTitle').textContent = 'YouTube: “' + q + '”';
+    $('ytresList').innerHTML = '<div class="esqueleto"></div>'.repeat(8);
+    abrir('ytres');
+    cmd('search_youtube', q); // o projetor mostra os resultados na tela dele também
+    const r = await api('/api/youtube?q=' + encodeURIComponent(q));
+    const vids = r.videos || [];
+    $('ytresList').innerHTML = vids.length ? vids.map((v, i) =>
+      `<button class="video btn" data-id="${esc(v.id)}" style="animation-delay:${Math.min(i, 12) * 0.04}s"><div class="capa"><img loading="lazy" alt="" src="https://i.ytimg.com/vi/${esc(v.id)}/mqdefault.jpg"><span class="num">${i + 1}</span>${v.length ? `<span class="dur">${esc(v.length)}</span>` : ''}</div><b>${esc(v.title)}</b><small>${esc(v.channel)}</small></button>`).join('')
+      : `<div class="vazio">${esc(r.message || 'Nenhum vídeo encontrado')}</div>`;
+    $('ytresList').querySelectorAll('.video').forEach((b) => b.onclick = async () => {
+      const x = await cmd('play_video', b.dataset.id, b);
+      if (x.ok) { fechar('ytres'); assistant('done', 'Concluído ✓', 'Tocando no projetor', 2500); }
+    });
   }
 
   // ---------- Novidades ----------
